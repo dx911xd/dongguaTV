@@ -75,7 +75,7 @@ jobs:
         with:
           images: |
             ${{ env.GHCR_REGISTRY }}/${{ env.GHCR_IMAGE }}
-            docker.io/${{ env.DOCKERHUB_IMAGE }}
+            # docker.io/${{ env.DOCKERHUB_IMAGE }}
           tags: |
             type=raw,value=latest
             type=semver,pattern={{version}}
