@@ -1405,6 +1405,7 @@
         #dplayer.dg-locked .mobile-play-overlay,
         #dplayer.dg-locked .desktop-play-overlay,
         #dplayer.dg-locked .intro-skip-btn,
+        #dplayer.dg-locked .dg-vol0-tip,
         #dplayer.dg-locked .dm-settings-panel,
         #dplayer.dg-locked .dg-eps-panel {
             opacity: 0 !important;
@@ -1681,6 +1682,7 @@
         .fb-ctx-t i { color: var(--accent); margin-right: 4px; }
         .fb-ctx-m { color: var(--text-6); font-size: 12px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
         .fb-ctx-n { color: var(--text-8); font-size: 11.5px; margin-top: 6px; line-height: 1.5; }
+        .req-form + .fb-end { margin-top: -6px; }
         .fb-anon-hint { margin: -4px 0 12px; }
         .fb-anon-hint i { color: var(--text-8); margin-right: 4px; }
         .fb-tag { flex: none; font-size: 11px; padding: 1px 7px; border-radius: calc(6px * var(--radius-k)); background: rgba(var(--fg-rgb), 0.08); color: var(--text-6); }
@@ -3193,6 +3195,7 @@
         .dg-sfix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -28px 0 22px; color: var(--text-6); font-size: 14px; }
         html[data-style="magazine"] .dg-sfix { margin: -4px 0 16px; }   /* 杂志风上面那行只留 16px 下边距 */
         .dg-sfix > i { color: var(--accent); }
+        .dg-sfix > span { max-width: calc(100% - 30px); }   /* 手机上一行放不下时只折字,别把前面的图标单独留在上一行 */
         .dg-sfix b { color: var(--text-1); }
         .dg-sfix-btn { border: 1px solid rgba(var(--fg-rgb), 0.22); background: transparent; color: var(--text-4); border-radius: calc(999px * var(--radius-k)); padding: 3px 12px; font-size: 13px; cursor: pointer; }
         .dg-sfix-btn:hover, .dg-sfix-btn:focus-visible { border-color: var(--accent); color: var(--text-1); }
@@ -4967,6 +4970,13 @@
             border-color: var(--text-1);
         }
 
+        /* 🆕 选集里别的线路有、当前线路还没有的新集(epExtras):各风格的格子画法差得多(描边 / 底色 / 胶片),
+           只用不占位置的虚线 outline 和淡一点来区分;倒序的选集放最前 */
+        .ep-grid .ep-btn.ep-extra { opacity: 0.7; outline: 1px dashed rgba(var(--fg-rgb), 0.5); outline-offset: -4px; }
+        .ep-grid .ep-btn.ep-extra:hover { opacity: 1; }
+        .ep-grid .ep-btn.ep-extra-first { order: -1; }
+        .ep-extra-note { margin-top: 8px; font-size: 11px; line-height: 1.5; color: var(--src-group-text); }
+
         /* 状态灯 */
         .latency-dot {
             width: 6px;
@@ -5189,6 +5199,7 @@
         html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-res.uhd { color: #f5c518; border-color: rgba(245, 197, 24, 0.6); }
         html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-geo { color: var(--src-unknown); background: none; border-color: var(--src-chip-border); }
         html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-vip { color: var(--gold); background: rgba(var(--gold-rgb), 0.14); border-color: rgba(var(--gold-rgb), 0.55); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-tag.src-fresh { color: var(--src-clean); background: var(--src-clean-bg); border-color: var(--src-clean-bg); }
         html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .spd-g { color: var(--src-clean); }
         html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .spd-y { color: var(--src-insert); }
         html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .spd-r { color: var(--src-unreach); }
@@ -9371,6 +9382,38 @@
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }
         html #dplayer .intro-skip-btn svg.dgi { width: 18px; height: 18px; }
+        /* ⏳ 片尾自动切下一集的倒数(JS 见 skipManager.check / _introRenderBtn):底边一条进度(主色只表示进度),右边剩几秒 + ×(这一集不自动切) */
+        html #dplayer .intro-skip-btn.dg-cd { overflow: hidden; padding-right: 6px; }
+        html #dplayer .intro-skip-btn.dg-cd::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 3px;
+            background: var(--pl-played);
+            transform: scaleX(var(--dg-cd, 0));
+            transform-origin: left center;
+            transition: transform 0.3s linear;
+            pointer-events: none;
+        }
+        html #dplayer .intro-skip-btn .dg-cd-n { min-width: 2.2em; color: var(--pl-ink-2); font-family: var(--pl-font-num); font-style: normal; font-weight: 500; font-variant-numeric: tabular-nums; }
+        html #dplayer .intro-skip-btn .dg-cd-x {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            margin: -6px -2px -6px 0;
+            border-left: 1px solid var(--pl-sep);
+            color: var(--pl-ink-2);
+            font-size: 18px;
+            font-weight: 400;
+            line-height: 1;
+        }
+        @media (hover: hover) {
+            html #dplayer .intro-skip-btn .dg-cd-x:hover { background: var(--pl-hover); color: var(--pl-ink-hi); }
+        }
         /* 🔇 浏览器拦了有声自动播放、网页先静音播时,画面顶上常驻的「点一下打开声音」(JS 见 <dg-auto-mute>);一直留到开了声音 */
         html #dplayer .dg-unmute-tip {
             position: absolute;
@@ -9403,6 +9446,9 @@
             html #dplayer .dg-unmute-tip { top: max(14px, calc(var(--dg-sat, env(safe-area-inset-top, 0px)) + 8px), calc(var(--dg-sb-guard, 0px) + 8px)); }
         }
         html #dplayer .dg-unmute-tip svg.dgi { width: 18px; height: 18px; }
+        /* 🔇 手机上音量是 0 时的「点这里打开声音」(JS 见 <dg-vol-zero>):样子同上,跟着控制栏一起出、一起收 */
+        html #dplayer .dg-vol0-tip { transition: opacity .2s; }
+        html #dplayer.dplayer-hide-controller .dg-vol0-tip { opacity: 0; pointer-events: none; }
         @keyframes dgUnmuteIn { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translateX(-50%); } }
         @keyframes dgUnmutePulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
         @media (prefers-reduced-motion: reduce) { html #dplayer .dg-unmute-tip { animation: none; } }
@@ -9912,7 +9958,7 @@
             <div class="search-box-wrapper" :class="{ 'compact': !offHome && pastCompactThreshold }">
                 <i class="fas fa-search search-icon" @click="submitSearch(true)"></i>
                 <input type="text" v-model="keyword" @keyup.enter="submitSearch(true)" @input="debouncedSearch"
-                    class="search-input" placeholder="输入片名或分类（如 泰剧、韩综）">
+                    class="search-input" :placeholder="noTmdb ? '输入片名' : '输入片名或分类（如 泰剧、韩综）'">
                 <button v-if="aiFindOn" type="button" class="search-mic search-ai" @click="aiFindOpen()" aria-label="AI 找片" title="AI 找片:描述剧情或上传截图"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i></button>
                 <button v-if="voiceAvail" type="button" class="search-mic" @click="voiceStart" aria-label="语音搜索" title="语音搜索"><i class="fas fa-microphone" aria-hidden="true"></i></button>
             </div>
@@ -10021,7 +10067,7 @@
                         <button v-for="c in calCats" :key="c.k" type="button" :class="{ on: c.k === cal.cat }" @click="calPickCat(c.k)">{{ c.l }}<small>{{ c.n }}</small></button>
                     </div>
                     <ul v-if="calItems.length" class="mag-cal-list">
-                        <li v-for="it in calItems" :key="'mc-' + it.title" @click="autoSearch(it.title)"><b>{{ it.title }}</b><span v-if="it.remarks">{{ it.remarks }}</span><em v-if="calBadge(it)">{{ calBadge(it) }}</em></li>
+                        <li v-for="it in calItems" :key="'mc-' + it.title" @click="calOpen(it)"><b>{{ it.title }}</b><span v-if="it.remarks">{{ it.remarks }}</span><em v-if="calBadge(it)">{{ calBadge(it) }}</em></li>
                     </ul>
                     <div v-else class="mag-empty">{{ calEmptyText }}</div>
                 </section>
@@ -10046,7 +10092,7 @@
                     <header class="mag-feat-head">
                         <span class="mag-feat-no">专题 {{ b.no }}</span>
                         <h3 class="mag-feat-t">{{ b.config.title }}</h3>
-                        <button v-if="b.key !== 'randomRow'" type="button" class="mag-more" @click="rowBrowse(b.key)">翻阅全部 <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+                        <button v-if="b.key !== 'randomRow' && !noTmdb" type="button" class="mag-more" @click="rowBrowse(b.key)">翻阅全部 <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
                     </header>
                     <div v-if="!b.lead" class="mag-loading">本专题正在排版…</div>
                     <template v-else>
@@ -10402,7 +10448,7 @@
                     <button class="scroll-btn left" v-show="calCanScrollLeft" @click="scrollRowBy('calRow', -1)"
                         aria-label="向左滚动追剧日历"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
                     <div class="hot-row" ref="calRow" @scroll="onFavPopRowScroll('calRow', 'cal')">
-                        <div class="hot-card cal-card" v-for="it in calItems" :key="'cal-' + it.title" @click="autoSearch(it.title)"
+                        <div class="hot-card cal-card" v-for="it in calItems" :key="'cal-' + it.title" @click="calOpen(it)"
                             :title="it.title + (it.remarks ? ' · ' + it.remarks : '')">
                             <div class="poster-wrap">
                                 <img :src="calPic(it)" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt=""
@@ -10428,7 +10474,7 @@
                         aria-label="向右滚动追剧日历"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
                 </div>
                 <div v-else class="grid-expanded cal-grid">
-                    <div class="hot-card cal-card" v-for="it in calMore.items" :key="'calg-' + it.title" @click="autoSearch(it.title)"
+                    <div class="hot-card cal-card" v-for="it in calMore.items" :key="'calg-' + it.title" @click="calOpen(it)"
                         :title="it.title + (it.remarks ? ' · ' + it.remarks : '')">
                         <div class="poster-wrap">
                             <img :src="calPic(it)" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt=""
@@ -10604,7 +10650,7 @@
                         <i class="fas fa-spinner fa-spin"></i> 加载中...
                     </span>
                     <!-- 🗂️ 进分类浏览页看这一类的全部(可再按地区/年份/评分筛) -->
-                    <button v-if="key !== 'randomRow'" type="button" class="expand-toggle row-all" @click="rowBrowse(key)"
+                    <button v-if="key !== 'randomRow' && !noTmdb" type="button" class="expand-toggle row-all" @click="rowBrowse(key)"
                         :aria-label="'查看全部：' + config.title">全部 <i class="fas fa-chevron-right" aria-hidden="true"></i></button>
                     <span class="expand-toggle" :class="{ expanded: expandedRows[key] }" @click="toggleRowExpand(key)"
                         v-show="rowLists[key] && rowLists[key].length > 0">
@@ -11067,10 +11113,11 @@
                     <i class="fas fa-paper-plane me-0 me-md-2"></i><span class="d-none d-md-inline">求片</span>
                 </button>
             </div>
-            <!-- 🔤 打错字纠错(服务器 SSE event: fix):片库里没有原词,这次也按最像的那部搜了;点「只搜原词」带 fix=0 重搜 -->
+            <!-- 🔤 名字对不上(服务器 SSE event: fix):资源站叫别的名字(how = alias)/ 相近的片名(similar)/ 打错字,这次一起搜了;点「只搜原词」不带 fix 重搜 -->
             <div v-if="searchFix" class="dg-sfix">
                 <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
-                <span>没找到「{{ searchFix.from }}」,已按「<b>{{ searchFix.to }}</b>」搜索</span>
+                <span v-if="searchFix.how === 'alias'">「{{ searchFix.from }}」在资源站叫<template v-for="(n, i) in searchFix.names" :key="n">{{ i ? '、' : '' }}「<b>{{ n }}</b>」</template>,已一起搜索</span>
+                <span v-else>没找到「{{ searchFix.from }}」,已按{{ searchFix.how === 'similar' ? '相近的片名' : '' }}<template v-for="(n, i) in searchFix.names" :key="n">{{ i ? '、' : '' }}「<b>{{ n }}</b>」</template>搜索</span>
                 <button type="button" class="dg-sfix-btn" @click="searchNoFix">只搜「{{ searchFix.from }}」</button>
             </div>
 
@@ -11270,7 +11317,7 @@
                     <div class="set-row">
                         <div>
                             <div class="set-title">自动跳过片头/片尾</div>
-                            <div class="set-desc">不弹按钮，识别到片头直接跳过；片尾还是显示按钮，自己点</div>
+                            <div class="set-desc">识别到片头直接跳过；片尾倒数 10 秒自动播下一集（点 × 取消）</div>
                         </div>
                         <label class="settings-switch">
                             <input type="checkbox" v-model="introSkipAuto" @change="saveSettings('introSkipAuto')">
@@ -11415,9 +11462,6 @@
                             </div>
                             <textarea class="req-input" v-model="reqForm.note" rows="2" maxlength="500"
                                 placeholder="补充说明（可选）：第几季、剧情梗概、想要的清晰度等"></textarea>
-                            <button class="btn btn-danger" :disabled="reqSubmitting || !reqForm.name.trim()" @click="submitRequest">
-                                {{ reqSubmitting ? '提交中…' : '提交求片' }}
-                            </button>
                         </div>
 
                         <!-- 播放问题 -->
@@ -11438,17 +11482,25 @@
                             </div>
                             <textarea class="req-input" v-model="reqForm.note" rows="2" maxlength="500"
                                 placeholder="简单说两句（可选）：比如从第几分钟开始、换了线路有没有用"></textarea>
-                            <button class="btn btn-danger" :disabled="reqSubmitting || !fbCat || !((fbCtx && fbCtx.title) || reqForm.name.trim())" @click="submitRequest">
-                                {{ reqSubmitting ? '提交中…' : (fbCat ? '提交反馈' : '先选一下遇到了什么问题') }}
-                            </button>
                         </div>
 
                         <!-- 其他建议 -->
                         <div v-else-if="reqKind === 'other'" class="req-form">
                             <textarea class="req-input" v-model="reqForm.note" rows="4" maxlength="500"
                                 placeholder="想说的都可以写在这里：功能建议、界面问题、别的地方不好用…"></textarea>
-                            <button class="btn btn-danger" :disabled="reqSubmitting || reqForm.note.trim().length < 2" @click="submitRequest">
-                                {{ reqSubmitting ? '提交中…' : '提交建议' }}
+                        </div>
+
+                        <!-- 三种表单共用的结尾:选填的邮箱(站长配了发信才有;机场账号直接发到登录邮箱,不用填)+ 提交 -->
+                        <div v-if="reqKind" class="req-form fb-end">
+                            <template v-if="feedbackMail && !fbAccMail">
+                                <input class="req-input" type="email" v-model="fbEmail" maxlength="254" autocomplete="email" inputmode="email"
+                                    aria-label="邮箱（选填），有回复时发邮件提醒你"
+                                    :placeholder="fbOldMail ? '沿用上次留的邮箱 ' + fbOldMail + '，要换就填新的' : '邮箱（选填）：有回复时发邮件提醒你'">
+                                <p v-if="!fbOldMail" class="req-hint">不填也能提交，那就只在站内回复，要自己回来「{{ feedbackOn ? '我的反馈' : '我的求片' }}」里看。</p>
+                            </template>
+                            <p v-else-if="feedbackMail" class="req-hint">有回复时会发邮件到你的登录邮箱 {{ fbAccMail }}</p>
+                            <button class="btn btn-danger" :disabled="reqSubmitting || !fbReady()" @click="submitRequest">
+                                {{ reqSubmitting ? '提交中…' : reqKind === 'request' ? '提交求片' : reqKind === 'other' ? '提交建议' : fbCat ? '提交反馈' : '先选一下遇到了什么问题' }}
                             </button>
                         </div>
 
@@ -11470,6 +11522,7 @@
                                     <span v-if="r.year">{{ r.year }}</span><span v-if="r.aka">《{{ r.aka }}》</span><span v-if="r.cast_info">{{ r.cast_info }}</span>
                                 </div>
                                 <div v-if="r.note" class="req-note fb-note">{{ r.note }}</div>
+                                <div v-if="r.mail_to && (r.status === 'pending' || r.status === 'processing')" class="req-meta"><span>有回复会发邮件到 {{ r.mail_to }}</span></div>
                                 <div v-if="r.status === 'fulfilled' && r.fulfill_link" class="req-fulfill">
                                     <a :href="safeLink(r.fulfill_link)" target="_blank" rel="noopener" class="req-dl"><i class="fas fa-play-circle"></i> {{ (r.kind || 'request') === 'request' ? '前往观看 / 下载（点此自取）' : '打开站长给的链接' }}</a>
                                     <div v-if="r.fulfill_note" class="req-note fb-reply">站长：{{ r.fulfill_note }}</div>
@@ -11828,6 +11881,8 @@
                                     <span class="latency-dot" :class="getLatencyClass(source.latency)"></span>
                                     <span style="font-size:10px;"><span style="opacity:0.6;">{{ source.latency }}ms</span><template v-if="srcSpeedText(source)"><span style="opacity:0.6;"> · </span><span :class="srcSpeedClass(source)">{{ srcSpeedText(source) }}</span></template><span v-else-if="source._segNa" style="opacity:0.45;"> · 视频测不通</span></span>
                                     <span v-if="srcResLabel(source)" class="src-res" :class="{ hd: srcResRank(source) >= 2, uhd: srcResRank(source) >= 3 }">{{ srcResLabel(source) }}</span>
+                                    <!-- 🆕 更新到哪(epFresh):各线路不一样新时,落后的标「到12-18上」,有最新一集的都标「最新」(借「无广告」的绿底小标);只有花絮预告的标「没有正片」 -->
+                                    <span v-if="srcFresh(source)" class="src-fresh" :class="srcFresh(source).c === 'new' ? 'src-tag t-clean' : 'src-geo'" :title="srcFresh(source).tip">{{ srcFresh(source).t }}</span>
                                     <!-- 线路上不再挂分级(无广告 / 有水印 / 未评测)和「海外受限」角标:三个分组标题已经说明了;各条的分级、海外受限说明在悬停提示里(srcTitle)。
                                          「可能有广告」不同:是按本集时长比出来的,照旧标 -->
                                     <span v-if="srcLongSec(source)" class="src-geo">可能有广告</span>
@@ -11959,10 +12014,21 @@
                                     <span class="ep-name">{{ ep.name }}</span>
                                     <span v-if="epShortLabel(ep.name)" class="ep-num">{{ epShortLabel(ep.name) }}</span>
                                 </div>
+                                <!-- 🆕 别的线路有、当前线路还没有的新集(epExtras):虚线框,点了换到有这一集的线路(playEpExtra)。倒序的列表放最前(ep-extra-first);
+                                     超过 100 集分段时只跟着最后一段(倒序是第一段)出来 -->
+                                <template v-if="epExtras">
+                                    <div v-for="x in epExtras.list" :key="'epx-' + x.key" class="ep-btn ep-extra"
+                                        :class="{ 'has-num': !!epShortLabel(x.name), 'ep-extra-first': epExtras.first, 'dg-ep-out': epRng && epRng.k !== (epExtras.first ? 0 : epRng.cnt - 1) }"
+                                        :title="x.name + '：这条线路还没有，' + x.at.size + ' 条别的线路有，点一下换过去'" @click="playEpExtra(x)">
+                                        <span class="ep-name">{{ x.name }}</span>
+                                        <span v-if="epShortLabel(x.name)" class="ep-num">{{ epShortLabel(x.name) }}</span>
+                                    </div>
+                                </template>
                                 <!-- 📱 横滑那一行右头吸住的「全部」(展开以后 / 电脑 / 其他风格不显示) -->
                                 <div v-if="episodeList.length > 6" class="dg-ep-more" role="button" tabindex="0" title="展开全部选集"
                                     @click="toggleEpAll" @keydown.enter="toggleEpAll"><span><i class="fas fa-table-cells-large" aria-hidden="true"></i>全部</span></div>
                             </div>
+                            <div v-if="epExtras && !loadingDetail" class="ep-extra-note">虚线框的几集这条线路还没有，别的线路已经更新了，点一下自动换过去</div>
                             <!-- 📱 展开的网格底下再放一个「收起」,不用滚回标题 -->
                             <button v-if="epAllOpen && !loadingDetail && episodeList.length > 6" type="button" class="dg-ep-fold" @click="toggleEpAll"><i class="fas fa-chevron-up" aria-hidden="true"></i>收起</button>
                         </template>
@@ -12483,9 +12549,9 @@
             }
             const med = a => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
             return {
-                get(it) { const a = info(it), e = a && st().value[a.join('|')]; return e ? e[0] : 0; },
+                get(it) { if (it && it.db_score > 0) return it.db_score; const a = info(it), e = a && st().value[a.join('|')]; return e ? e[0] : 0; },   // db_score:首页用豆瓣时条目自己带着
                 want(it) {
-                    const a = off ? null : info(it), k = a && a.join('|');
+                    const a = off || (it && it.db_score > 0) ? null : info(it), k = a && a.join('|');
                     if (!k || asked.get(k) > Date.now()) return;
                     asked.set(k, Infinity);
                     const e = st().value[k];
@@ -13408,6 +13474,7 @@
                         // 重试次数调低:刷短剧时一条线路打不开要几秒内就知道(默认分片重试 6 次、指数退避,要一分钟)
                         const hls = new Hls(Object.assign({}, buildOfflineHlsConfig(), { fragLoadingMaxRetry: 2, manifestLoadingMaxRetry: 1, levelLoadingMaxRetry: 2 }, sess ? { _dgCut: sess } : {}));
                         S.hls = hls;
+                        try { dgSeamWatch(hls, window.AdClipCore && AdClipCore.probeTs); } catch (e) { }   // 🧵 假断点就地接上(<dg-seam-core>)
                         hls.on(Hls.Events.MANIFEST_PARSED, () => { if (S.cur && S.cur.tok === tok) S.cur.manifestOk = true; });
                         hls.on(Hls.Events.ERROR, (e, d) => {
                             if (S.hls !== hls || !d) return;
@@ -14046,6 +14113,7 @@
         const { createApp, reactive } = Vue;
         // TMDb API 配置 (从服务端获取)
         let TMDB_API_KEY = "";
+        let HOME_DB = false;   // 🏠 首页的轮播和榜单用豆瓣的(/api/config 的 home_source;站长后台 / HOME_SOURCE 切换)
 
         // TMDb URL 配置 (使用本地服务器缓存反代)
         let TMDB_BASE_URL = "https://api.themoviedb.org/3";
@@ -15093,6 +15161,58 @@
         const dgHlsListTotal = (hls) => { const c = hls ? dgHlsCur(hls) : null; return c && c.total > 0 ? c.total : 0; };
         // </dg-hls-clock-core>
 
+        // <dg-seam-core>
+        // 🧵 假断点就地接上。很多资源站把一集切成几十上百段再拼回一条流(纯净系按镜头切,如意 / 西瓜每 5~7 片一段),段与段之间都打着 DISCONTINUITY,
+        //   时间戳其实原样接着(2026-12-22 抽如意 / 纯净:假断点前后误差是 0,最大 0.018 秒;真广告的边界差几百秒,分辨率也变)。hls.js 见到断点就把
+        //   下一段接在上一段音画里长的那条后面 → 画面多停 60~75 毫秒(用户说的「一两分钟卡一下」),时间轴也越拉越长。
+        //   做法:分片下完、交给解码之前(streamController._handleFragmentLoadProgress),看一眼断点两边两片开头的时间戳:画面、声音都接得上,编码和
+        //   分辨率一样 → 后面这一段改成和上一段同一个编号(cc),hls.js 就当普通的下一片接。广告两边接不上,照留(跳插播按 cc 分组,认广告全靠它)。
+        //   只看挨着下载的两片;拖动进度落到的那一片、这一段以前放过(initPTS 已经有了)、直播、加密、fMP4 都不动,和以前一样。
+        //   去广告代理也会去假断点,但如意这种要核上百片,头一个看的人等不到;没登录的直连又不经过它 → 都靠这里。
+        //   网页和电视版逐字同一段(ES5),回归 scripts/seam-test.mjs。hls.min.js 是仓库里固定的 1.1.5,换了版本没有这个方法就什么都不做。
+        function dgSeamWatch(hls, probe) {
+            var sc = hls && hls.streamController, orig = sc && sc._handleFragmentLoadProgress, last = null, st = { merged: 0, kept: 0 };
+            if (typeof orig !== 'function' || !sc.initPTS || typeof probe !== 'function') return null;
+            function gap(a, b) { var d = a - b, W = 95443.717689; return d < -W / 2 ? d + W : d > W / 2 ? d - W : d; }   // 时间戳 33 位,26.5 小时绕一圈
+            function goesOn(p, h) {
+                var T = 0.15;
+                if (!(Math.abs(gap(h.pts, p.h.pts) - p.dur) <= T)) return false;
+                if (h.apts != null && p.h.apts != null && !(Math.abs(gap(h.apts, p.h.apts) - p.dur) <= T)) return false;
+                if (h.codec !== p.h.codec) return false;
+                return !(h.width > 0 && p.h.width > 0) || (h.width === p.h.width && h.height === p.h.height);
+            }
+            function look(d) {
+                var f = d && d.frag, p = last, lv, det, fr, i, k, cc, next, seam, h;
+                last = null;
+                if (!f || f.type !== 'main' || d.part || typeof f.sn !== 'number' || !d.payload) return;
+                lv = hls.levels && hls.levels[f.level];
+                det = lv && lv.details;
+                fr = det && !det.live ? det.fragments : null;
+                if (!fr || !fr.length) return;
+                if (!det._dgDur) { det._dgDur = []; for (k = 0; k < fr.length; k++) det._dgDur[k] = fr[k].duration; }   // 清单里写的时长(放过以后 hls.js 会改 duration)
+                i = f.sn - fr[0].sn;
+                if (fr[i] !== f) return;
+                next = fr[i + 1];
+                seam = !!p && p.sn === f.sn - 1 && p.level === f.level && p.cc !== f.cc;
+                if (!seam && !(next && next.cc !== f.cc)) return;
+                h = probe(d.payload);
+                if (!h) return;
+                if (seam) {
+                    if (sc.initPTS[f.cc] === undefined && goesOn(p, h)) {
+                        for (cc = f.cc, k = i; k < fr.length && fr[k].cc === cc; k++) fr[k].cc = p.cc;
+                        st.merged++;
+                    } else st.kept++;
+                }
+                if (next && next.cc !== f.cc) last = { sn: f.sn, level: f.level, cc: f.cc, dur: det._dgDur[i], h: h };
+            }
+            sc._handleFragmentLoadProgress = function (d) {
+                try { look(d); } catch (e) { last = null; }
+                return orig.call(this, d);
+            };
+            return (hls._dgSeam = st);
+        }
+        // </dg-seam-core>
+
         // ⏱️ 进度条上的时间也用清单时间(<dg-hls-clock-core>):DPlayer 自己显示 video.currentTime —— hls.js 拉长的时钟,看到电影后段会多十几到三十秒。
         //   新建播放器后挂一次(和 dmTime.install 一起);换线 / 换集换的是 hls 实例,每次现读 player.plugins.hls。原生 HLS / 还没收到清单 → 不动 DPlayer 的显示。
         //   · DPlayer 画完之后再画一遍:已播进度条 + 当前时间 = 清单时间 ÷ 清单总长;总时长 = 清单总长(hls.js 播到后面会把 duration 拉长);缓冲条同样换算
@@ -16137,7 +16257,21 @@
                 const ref = Math.max(isFinite(s.dur) ? s.dur : 0, s.durMax > 0 ? s.durMax : 0);
                 return ref > CAST_END.MIN && isFinite(s.t) && s.t >= ref - CAST_END.TAIL;
             };
-            return { STALL, stallNew, stallStep, bufAhead, fragRate, fragSlow, fragMid, segVerdict, SEGBG, segBgGate, segBgKeep, segBgTrust, CLOCK, clockNew, clockStep, CAST_END, castEndOk };
+            // 🔎 原生通道(iPad / iPhone / Mac Safari)卡住以后先查再动(vue._stuckCheck;电视版没有这条通道,不用同步):系统播放器挂在一条死连接上
+            //   会一直等下去(hls.js 会超时重拉,它不会)—— 线路是好的,换线是白换;线路真打不开时又不该干等满 15 秒。所以卡满 AT 就用页面自己的
+            //   请求看一眼在播这条此刻怎么样(vue._lineNow):
+            //     打得开、很快(≥ 码率 2.5 倍:卡 5 秒早够把这一片拉完了,不是在慢慢下)→ 'reload' 原位置重新装载(剪过插播的用同一个 id 重交清单),
+            //                    不换线;RELOAD 毫秒内没走起来才换
+            //     打不开       → 'switch'(卡满 DEAD 时再查一次还是打不开)马上换线
+            //     慢 / 查不出来 → 'wait' 照旧(stallStep:一次卡满 15 秒,或 2 分钟里卡 3 次)
+            //   r = { ok, kbps, need },null = 查不了;tried = 一分钟里在这附近(NEAR 秒内)原位重装过几次:救不回来 / 又卡在同一处的,满 MAX 次先不试
+            const STUCK = { AT: 5000, DEAD: 8000, RELOAD: 9000, MAX: 2, NEAR: 30 };
+            const stuckPlan = (r, tried) => {
+                if (!r) return 'wait';
+                if (!r.ok) return 'switch';
+                return (r.kbps >= (r.need || 250) * 2.5 && !(tried >= STUCK.MAX)) ? 'reload' : 'wait';
+            };
+            return { STALL, stallNew, stallStep, bufAhead, fragRate, fragSlow, fragMid, segVerdict, SEGBG, segBgGate, segBgKeep, segBgTrust, CLOCK, clockNew, clockStep, CAST_END, castEndOk, STUCK, stuckPlan };
         })();
         // </dg-stall-core>
         // ⏭️ 跳过片头的判定核心(纯函数,包络是 10Hz RMS):续接(中段掉窗)/尾部判定(静音、越界)/静音延伸/定位命中和尾部核对/标记迁移的取舍。
@@ -16167,7 +16301,10 @@
             //   2026-11 抽样 13 部剧 47 集(其中 4 部综艺;真实 m3u8 跑真实 _learnOutro/_detectOutro,按播放器时间轴抽帧,精度 1 秒):魔道祖师 3/3 集都早 5~6 秒(片尾曲第 7 秒才响,前面是正片最后一个镜头),
             //   算系统性切掉正片,所以只亮按钮。其余 44 集切掉 0~4 秒。阈值或片尾算法改了要重新抽样再放开;放开前片尾还要补第三集确认,现在学习对算出的片尾也带 emv。
             //   之后两轮验证又抽到同样的情况,都不在上面 44 集里:司藤第 13~15 集切掉 5~6 秒(按 1 秒抽帧,ed+5 还是正片,ed+6 才是片尾画面,片尾曲先响);狂飙 yzzy 的 ed=2588.3,第 1 集 2594s 还是正片、2596s 才出字幕,早约 6~8 秒,第 2 集 2592s 还是正片、2600s 已是字幕,至少早约 4 秒。
-            const OUTRO_AUTO = false;
+            //   2026-12-20 放开(用户反馈「开了自动跳过,片尾只亮下一集按钮」):不在 ed 当场切,而是到 ed 后「下一集」按钮倒数 OUTRO_CD 秒再切(按播放时间数,暂停就停;点按钮立刻切,点 × 取消)。
+            //   早响的片尾曲都在 ed 后 8 秒内让位给片尾画面(上面三部剧最多早约 8 秒),倒数 10 秒把这几秒留给正片,抽样里没有一集再切到正片。
+            const OUTRO_AUTO = true;
+            const OUTRO_CD = 10;         // 片尾自动切下一集前倒数的秒数(从 ed 起按播放时间数)
             const LV_TOL = 0.25;         // 响度比容差(|ln 比值|,约 ±28%)
             const LV_LOW = 0.002;        // 两边都低于它算一样(静音附近比值没意义)
             const LV_GOOD = 0.6;         // 1s 块里 ≥60% 的帧贴合算这一秒对得上
@@ -16538,9 +16675,221 @@
                 }
                 return n;
             };
-            return { EHZ, SIL, HIT_CONF, MARK_V, BUMP_V, BUMP_HEAD, BUMP_MIN, ENV_DV, MAX_OP, MISS_TTL, LEARN_BLOCK, OUTRO_AUTO, VAR_WORDS, pearson, coverage, levelWalk, locate, bumpLocate, bumpLearn, tailCut, silenceExt, introNeed, learnMissCount, parseEpName, epInfos, epInfoOf, pickPair, opAuto, bumpAuto, bumpShow, outroAuto, curOf, newPid, epScheme, pairWitness };
+            return { EHZ, SIL, HIT_CONF, MARK_V, BUMP_V, BUMP_HEAD, BUMP_MIN, ENV_DV, MAX_OP, MISS_TTL, LEARN_BLOCK, OUTRO_AUTO, OUTRO_CD, VAR_WORDS, pearson, coverage, levelWalk, locate, bumpLocate, bumpLearn, tailCut, silenceExt, introNeed, learnMissCount, parseEpName, epInfos, epInfoOf, pickPair, opAuto, bumpAuto, bumpShow, outroAuto, curOf, newPid, epScheme, pairWitness };
         })();
         // </dg-intro-core>
+
+        // <dg-ep-fresh-core>
+        // 🆕 各线路更新到哪一集(纯函数,依赖 IntroCore;scripts/ep-fresh-test.mjs 有回归)。热更的剧有的线路已经有新一期、有的还没有,
+        //   以前只能一条条切过去找。这里比出每条线路的最新一集正片:线路上标「最新」/「到12-18上」,选集里列出别的线路有、当前线路还没有的新集。
+        //   · 集名按 IntroCore.epInfos 拆(集号 / 上中下 / 变体词):纯享、花絮、陪看、展演、课间游戏、预告这些不算正片(喜人奇妙夜3 的芒果只有花絮)
+        //   · 集号三种写法只在同一种里直接比:d = 日期(20261219下、第20261219期下)、q = 第 N 期(第2期下)、j = 第 N 集 / 纯数字。
+        //     一张卡里混着两种(极速系「第2期下」和 360「第20261219期下」)时靠两种证据对上:① 桥 —— 同时写了日期和期号的集名(20261219第2期下);
+        //     ② 对齐 —— 期号那边从第 1 期起连续、日期那边不比它短、两边正片的上 / 下顺序一样,第 k 集对第 k 集。比不出谁新就整张卡不标(宁可不说,不说错)
+        //   · 日期式的两种噪声:有的站把加更 / 花絮写成光日期(第20261217期 = 别家的 20261217加更)—— 同一天同一部分,只当花絮的线路不比当正片的少 → 不算正片;
+        //     同一集在不同站差一天(lzi 20220911上 = ikun 20220910 第2期上)—— 前后一天、同一部分、没有哪条线路两天都有 → 算同一集
+        //   · 不参加比较的线路:年份和多数线路差两年以上的、比多数线路新出一大截的(同名的另一部:爱情来了 2016 年 122 集混在 2026 年 40 集的卡里)
+        //   · 日期式的最新一集是两个月前的(完结的综艺)不标:那时各站的差别多半是起名不同,不是更新慢
+        const DgEpFresh = (() => {
+            const PART = ['', '上', '中', '下'];
+            const STALE_DAYS = 60, FAR_DAYS = 14, MAX_EXTRA = 200;
+            const ord = e => e.num * 4 + e.part;
+            // 20261219 → 天序号(比前后一天);不是日期 → NaN
+            const dayOf = n => {
+                const y = Math.floor(n / 1e4), m = Math.floor(n / 100) % 100, d = n % 100;
+                return (y >= 1900 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) ? Math.round(Date.UTC(y, m - 1, d) / 864e5) : NaN;
+            };
+            // 「到」后面那几个字:12-19下 / 第2期下 / 第20集
+            const label = e => !e ? '' : e.sc === 'd'
+                ? (isNaN(dayOf(e.num)) ? String(e.num) : String(Math.floor(e.num / 100) % 100).padStart(2, '0') + '-' + String(e.num % 100).padStart(2, '0')) + PART[e.part]
+                : '第' + e.num + (e.sc === 'q' ? '期' : '集') + PART[e.part];
+            // 一条线路的集名 → [{ i, name, sc, num, part, main, br }]。sc:d / q / j / ''(认不出);main = 正片;br = 日期式集名里顺带写着的期号(桥)
+            const cache = new Map();
+            const parse = (names) => {
+                const ck = names.join('\n');
+                let v = cache.get(ck);
+                if (v) return v;
+                // 地址都给成一样的:同一集号对应多个地址时 IntroCore 会把两条都当变体(片头学习要的),这里只问有没有这一集
+                const infos = IntroCore.epInfos(names.map(name => ({ name, url: '' })));
+                v = infos.map((x, i) => {
+                    const sc = x.kind === 'date' ? 'd' : x.kind === 'qi' ? 'q' : x.kind === 'ji' ? 'j' : '';
+                    let br = null;
+                    if (sc === 'd' && !x.variant) {
+                        const m = /第\s*0*(\d{1,3})\s*([期集话話])/.exec(names[i].replace(/(?:19|20)\d{6}/g, ' '));
+                        if (m && +m[1] > 0) br = { sc: m[2] === '期' ? 'q' : 'j', num: +m[1] };
+                    }
+                    return { i, name: names[i], sc, num: x.ep, part: x.part, main: !x.variant && !!sc, br };
+                });
+                if (cache.size > 300) cache.clear();
+                cache.set(ck, v);
+                return v;
+            };
+            const NONE = { by: new Map(), anyOld: false, latest: null, extras: () => null };
+            // lines = [{ id, names, year }](id 原样带回;names = 这条线路要播的那一路的集名;year = vod_year);now = 毫秒。
+            //   → { by: Map(id → { st, label, name }), anyOld, latest: { label, name }, extras(id) }。
+            //     st:'new' 有最新一集 / 'old' 落后(label = 它的最新一集「12-18上」)/ 'none' 只有花絮预告;不在 by 里 = 不知道(不标)
+            const analyze = (input, now) => {
+                const all = (input || []).map(x => {
+                    const eps = parse((x && Array.isArray(x.names)) ? x.names.map(n => String(n == null ? '' : n)) : []);
+                    const c = { d: 0, q: 0, j: 0 };
+                    eps.forEach(e => { if (e.main) c[e.sc]++; });
+                    const sc = c.d && c.d >= c.q && c.d >= c.j ? 'd' : c.q && c.q >= c.j ? 'q' : c.j ? 'j' : '';
+                    const mains = [], ords = new Set();
+                    eps.forEach(e => { if (e.main && e.sc === sc && !ords.has(ord(e))) { ords.add(ord(e)); mains.push(e); } });
+                    const mk = new Map(), vk = new Map();   // 日期 → 当正片的部分 / 当花絮的部分
+                    eps.forEach(e => { if (e.sc !== 'd') return; const m = e.main ? mk : vk; if (!m.has(e.num)) m.set(e.num, new Set()); m.get(e.num).add(e.part); });
+                    const y = parseInt(String((x && x.year) || ''), 10);
+                    return { id: x && x.id, eps, sc, mains, mk, vk, ords, conf: mains, last: null, year: y > 1900 ? y : 0 };
+                });
+                // 年份和多数线路差两年以上的不比(打平取新的那年)
+                const yc = new Map();
+                all.forEach(l => { if (l.year) yc.set(l.year, (yc.get(l.year) || 0) + 1); });
+                let my = 0, mn = 0;
+                yc.forEach((n, y) => { if (n > mn || (n === mn && y > my)) { mn = n; my = y; } });
+                let lines = all.filter(l => !(my && l.year && Math.abs(l.year - my) >= 2));
+                // 日期式:同一天同一部分,只当花絮的线路不比当正片的少 → 这一条不算正片
+                const dl = lines.filter(l => l.sc === 'd');
+                const mainOn = (l, num, part) => { const s = l.mk.get(num); return !!s && (s.has(part) || s.has(0) || (!part && s.size > 0)); };
+                dl.forEach(l => {
+                    l.conf = l.mains.filter(m => {
+                        let mh = 0, vh = 0;
+                        dl.forEach(o => { if (mainOn(o, m.num, m.part)) mh++; else if (o.vk.has(m.num) && o.vk.get(m.num).has(m.part)) vh++; });
+                        return vh < mh;
+                    });
+                });
+                lines.forEach(l => { l.conf = l.conf.slice().sort((a, b) => ord(a) - ord(b)); l.last = l.conf[l.conf.length - 1] || null; });
+                // 比多数线路新出一大截的不比:集号多出 max(6, 四成),日期晚两周以上(只在它们是少数时)
+                ['d', 'q', 'j'].forEach(s => {
+                    const ls = lines.filter(l => l.sc === s && l.last).sort((a, b) => ord(a.last) - ord(b.last));
+                    if (ls.length < 3) return;
+                    const med = ls[(ls.length - 1) >> 1].last;
+                    const far = ls.filter(l => s === 'd' ? dayOf(l.last.num) - dayOf(med.num) > FAR_DAYS : l.last.num - med.num > Math.max(6, Math.ceil(med.num * 0.4)));
+                    if (far.length && far.length * 2 < ls.length) far.forEach(l => { l.off = true; });
+                });
+                lines = lines.filter(l => !l.off);
+                // 同一集:同一个集号且部分相同(或有一边没分上下);日期式前后差一天、同一部分、没有哪条线路两天都当正片 → 也算
+                const eqv = (a, b) => {
+                    if (!a || !b || a.sc !== b.sc) return false;
+                    if (a.num === b.num) return a.part === b.part || !a.part || !b.part;
+                    if (a.sc !== 'd' || a.part !== b.part || Math.abs(dayOf(a.num) - dayOf(b.num)) !== 1) return false;
+                    const ka = ord(a), kb = ord(b);
+                    return !lines.some(l => l.ords.has(ka) && l.ords.has(kb));
+                };
+                const cmp = (a, b) => eqv(a, b) ? 0 : ord(a) > ord(b) ? 1 : -1;
+                const has = (l, e) => l.conf.some(m => eqv(m, e));
+                const S = [...new Set(lines.filter(l => l.last).map(l => l.sc))];
+                if (!S.length) return NONE;
+                const nOf = s => lines.filter(l => l.last && l.sc === s).length;
+                const R = S.slice().sort((a, b) => (nOf(b) - nOf(a)) || ('dqj'.indexOf(a) - 'dqj'.indexOf(b)))[0];
+                const G = {};
+                lines.forEach(l => { if (l.last && (!G[l.sc] || ord(l.last) > ord(G[l.sc]))) G[l.sc] = l.last; });
+                // 另一种写法 s 的集 x ↔ 基准写法 R 的集 y:桥 + 对齐,每个 x 按票数取 y(打平不要)
+                const pairsOf = {};
+                const pairsFor = (s) => {
+                    const votes = new Map();
+                    const vote = (x, y) => {
+                        const k = ord(x);
+                        if (!votes.has(k)) votes.set(k, { x, ys: new Map() });
+                        const ys = votes.get(k).ys, ky = ord(y);
+                        ys.set(ky, { y, n: ((ys.get(ky) || {}).n || 0) + 1 });
+                    };
+                    if (s === 'd' || R === 'd') {
+                        const o = s === 'd' ? R : s;
+                        lines.forEach(l => l.conf.forEach(e => {
+                            if (e.sc !== 'd' || !e.br || e.br.sc !== o) return;
+                            const d = { sc: 'd', num: e.num, part: e.part }, q = { sc: o, num: e.br.num, part: e.part };
+                            if (s === 'd') vote(d, q); else vote(q, d);
+                        }));
+                    }
+                    const from1 = m => m.length >= 2 && m[0].sc !== 'd' && m[0].num === 1 && m.every((x, k) => !k || x.num - m[k - 1].num === 0 || x.num - m[k - 1].num === 1);
+                    lines.forEach(a => {
+                        if (a.sc !== s || !a.last) return;
+                        lines.forEach(b => {
+                            if (b.sc !== R || !b.last) return;
+                            const A = a.conf, B = b.conf;
+                            const n = (from1(A) && B.length >= A.length) ? A.length : (from1(B) && A.length >= B.length) ? B.length : 0;
+                            if (!n) return;
+                            for (let k = 0; k < n; k++) if (A[k].part !== B[k].part) return;
+                            for (let k = 0; k < n; k++) vote(A[k], B[k]);
+                        });
+                    });
+                    const out = [];
+                    votes.forEach(({ x, ys }) => {
+                        const arr = [...ys.values()].sort((p, q) => q.n - p.n);
+                        if (arr.length === 1 || arr[0].n > arr[1].n) out.push({ x, y: arr[0].y });
+                    });
+                    return out;
+                };
+                // s 的最新(gs)比 R 的最新(gr):1 = s 新 / 0 = 一样 / -1 = R 新 / null = 比不出
+                const cross = (gs, gr, pairs) => {
+                    const px = pairs.filter(p => eqv(p.x, gs));
+                    if (px.length) { const c = new Set(px.map(p => cmp(p.y, gr))); return c.size === 1 ? [...c][0] : null; }
+                    const py = pairs.filter(p => eqv(p.y, gr));
+                    if (py.length) { const c = new Set(py.map(p => cmp(gs, p.x))); return c.size === 1 ? [...c][0] : null; }
+                    let sNew = false, rNew = false;
+                    pairs.forEach(({ x, y }) => { const cx = cmp(gs, x), cy = cmp(y, gr); if (cx <= 0 && cy <= 0) rNew = true; else if (cx >= 0 && cy >= 0) sNew = true; });
+                    return sNew === rNew ? null : sNew ? 1 : -1;
+                };
+                const rel = { [R]: 0 };
+                for (const s of S) {
+                    if (s === R) continue;
+                    pairsOf[s] = pairsFor(s);
+                    const c = cross(G[s], G[R], pairsOf[s]);
+                    if (c === null) return NONE;
+                    rel[s] = c;
+                }
+                const ahead = S.filter(s => rel[s] > 0);
+                if (ahead.length > 1) return NONE;
+                const top = ahead.length ? ahead : S.filter(s => rel[s] === 0);
+                if (top.includes('d') && now > 0) {
+                    const d = dayOf(G.d.num);
+                    if (!isNaN(d) && now / 864e5 - d > STALE_DAYS) return NONE;
+                }
+                const by = new Map();
+                let anyOld = false;
+                lines.forEach(l => {
+                    if (!l.last) { if (l.eps.some(e => e.sc)) by.set(l.id, { st: 'none', label: '', name: '' }); return; }
+                    const st = top.includes(l.sc) && has(l, G[l.sc]) ? 'new' : 'old';
+                    if (st === 'old') anyOld = true;
+                    by.set(l.id, { st, label: label(l.last), name: l.last.name });
+                });
+                const g0 = G[top[0]], gl = lines.find(l => l.sc === top[0] && has(l, g0));
+                const latest = { label: label(g0), name: (gl && (gl.conf.find(m => eqv(m, g0)) || {}).name) || g0.name };
+                // 把集 e 换成 t 写法(经基准写法 R 的配对);换不了 → null
+                const conv = (e, t) => {
+                    if (e.sc === t) return e;
+                    let p = null;
+                    if (t === R && pairsOf[e.sc]) { p = pairsOf[e.sc].find(q => eqv(q.x, e)); p = p && p.y; }
+                    else if (e.sc === R && pairsOf[t]) { p = pairsOf[t].find(q => eqv(q.y, e)); p = p && p.x; }
+                    return p || null;
+                };
+                // 当前线路(id)还没有、别的线路有的新集:比它的最新一集新;它只有花絮 → 别的线路的全部正片。
+                //   → { list: [{ key, name, label, at: Map(线路 id → 那条线路上的集名) }], first: 放在最前(它的选集是倒序的) } 或 null
+                const extras = (id) => {
+                    const c = lines.find(l => l.id === id), st = c && by.get(id);
+                    if (!st || st.st === 'new') return null;
+                    const t = c.last ? c.sc : top[0];
+                    const acc = [];
+                    // 同一种写法的线路先过:集名用和当前线路一样的写法
+                    const from = lines.filter(l => l !== c && l.last && l.sc === t).concat(lines.filter(l => l !== c && l.last && l.sc !== t));
+                    from.forEach(l => l.conf.forEach(m => {
+                        const e = conv(m, t);
+                        if (!e || (c.last && cmp(e, c.last) <= 0) || has(c, e)) return;
+                        let x = acc.find(a => eqv(a.e, e));
+                        if (!x) acc.push(x = { e, name: m.name, at: new Map() });
+                        if (!x.at.has(l.id)) x.at.set(l.id, m.name);
+                    }));
+                    if (!acc.length) return null;
+                    acc.sort((a, b) => ord(a.e) - ord(b.e));
+                    const list = acc.slice(-MAX_EXTRA).map(a => ({ key: t + ord(a.e), name: a.name, label: label(a.e), at: a.at }));
+                    const asc = c.conf.length < 2 || c.conf[c.conf.length - 1].i >= c.conf[0].i;
+                    return { list: asc ? list : list.reverse(), first: !asc };
+                };
+                return { by, anyOld, latest, extras };
+            };
+            return { analyze, parse, label, dayOf };
+        })();
+        // </dg-ep-fresh-core>
         // 🎛️ 播放器小功能里的纯函数(scripts/player-ctl-test.mjs 拿出来跑):编码名、码率 / 速度怎么写、线路信息一行字、按分片估码率、进度条标记的位置
         // <dg-player-ctl-core>
         // hls.js 给的编码串(CODECS / videoCodec / 解封装出来的 'avc1.64001f,mp4a.40.2')→ 'H.264' 这类名字;认不出 ''
@@ -16841,6 +17190,51 @@
             };
         })();
         // </dg-auto-mute>
+
+        // <dg-vol-zero> 🔇 手机上「音量滑到 0 以后,每部片都没声音」(2026-12-18 反馈:安卓 Edge,没静音、音量是 0)。
+        //   触屏的控制栏把音量键收掉了(见 (pointer: coarse) 那条样式),网页这边的音量只剩全屏时右侧上下滑能调;滑到 0 抬手还把 0 记进
+        //   dplayer-volume,以后每次新建播放器都从 0 起 —— 画面上看不出来,按手机音量键也没用。现在:
+        //   ① 滑到 0 只管这一次,不记(记住的还是上一次听得见的音量);
+        //   ② 新建播放器时记着的是 0(以前已经滑成 0 的人)→ 回到 70%;
+        //   ③ 音量是 0 时,控制栏出来的同时顶上出「音量是 0，点这里打开声音」。
+        //   ②③ 只管音量键被收掉的(按真实样式看,不猜 UA);电脑上有音量键,自己拉到 0 的照旧记住。iOS 的 video.volume 只读、一直是 1,碰不到。
+        const dgVolZero = (() => {
+            const LOW = 0.05, BACK = 0.7;
+            const noKey = (c) => { try { const b = c.querySelector('.dplayer-volume'); return !b || getComputedStyle(b).display === 'none'; } catch (e) { return false; } };
+            const saved = (p) => { try { return p.user ? +p.user.get('volume') : NaN; } catch (e) { return NaN; } };
+            const paint = (p) => {
+                const c = p && p.container, v = p && p.video;
+                if (!c || !v) return;
+                let el = c.querySelector('.dg-vol0-tip');
+                if (v.muted || !(v.volume <= LOW) || !noKey(c)) { if (el) el.remove(); return; }
+                if (el) return;
+                el = document.createElement('div');
+                el.className = 'dg-unmute-tip dg-vol0-tip';
+                el.setAttribute('role', 'button');
+                el.setAttribute('aria-label', '打开声音');
+                el.innerHTML = dgPlayerSkin.svg('volOff') + '<span>音量是 0，点这里打开声音</span>';
+                const go = (e) => {
+                    if (e.cancelable) e.preventDefault();   // touchend 上拦掉 → 不再合成 click,也不会被当成点画面(切控制栏 / 暂停)
+                    e.stopPropagation();
+                    const s = saved(p);
+                    p.volume(s > LOW ? s : BACK, false, true);
+                };
+                el.addEventListener('touchend', go);
+                el.addEventListener('click', go);
+                c.appendChild(el);
+            };
+            return {
+                // 滑动抬手时存音量:0 不存
+                save(p) { const v = p.video.volume; p.volume(v, v <= LOW, true); },
+                // 新建播放器后(DPlayer 已经按记住的音量设好了)
+                install(p) {
+                    if (!p || !p.video || !p.container) return;
+                    if (saved(p) <= LOW && noKey(p.container)) p.volume(BACK, false, true);
+                    p.on('volumechange', () => paint(p));
+                },
+            };
+        })();
+        // </dg-vol-zero>
 
         // <dg-player-ctl>
         const dgPlayerCtl = (() => {
@@ -17197,6 +17591,7 @@
                 const hls = new Hls(cutSess ? Object.assign({}, baseCfg, { _dgCut: cutSess }) : baseCfg);
                 player.plugins.hls = hls;
                 try { dgHlsClockWatch(hls, Hls.Events.LEVEL_LOADED); } catch (e) { }   // ⏱️ 记下各片在清单里的起点(必须在 loadSource 前)
+                try { dgSeamWatch(hls, window.AdClipCore && AdClipCore.probeTs); } catch (e) { }   // 🧵 假断点就地接上(<dg-seam-core>)
                 try { if (cutSess) window.adCut.hook(hls, cutSess); } catch (e) { }
                 try { if (window.adClipSkip) window.adClipSkip.attach(hls, video); } catch (e) { }   // 🛡️ 去插播:必须在 loadSource 前挂(要收 MANIFEST_PARSED)
                 try { hls.on(Hls.Events.MANIFEST_PARSED, (ev, d) => { try { if (window.vueApp && window.vueApp._srcNoteLevels) window.vueApp._srcNoteLevels(hls.url, d && d.levels); } catch (e) { } }); } catch (e) { }   // 📐 真实分辨率
@@ -18386,41 +18781,70 @@
                     // 每个任务 5 分钟内只救一次。墙上时钟(iOS 睡眠时 performance.now() 不走,睡一夜也还像"刚救过")
                     const sinceRetry = wall - (job.retryAt || 0);
                     if (job.loaded && job.delivered && job.body && !(job.retryAt && sinceRetry >= 0 && sinceRetry <= 5 * 60e3)) {
-                        job.retrying = true; job.retryAt = wall;
-                        video._adCutRestoredAt = now;
-                        // 重交要等 POST(最多 5s):这期间用户点了暂停 → 重载后别再自动播(不能拿出错那一刻的 wasPlaying 顶掉用户的暂停)
-                        let userPaused = false;
-                        const onPause = () => { userPaused = true; };
-                        video.addEventListener('pause', onPause);
+                        job.retryAt = wall;
                         console.warn('[去插播] 剪后清单在本机原生播放器上出错 → 重交同一份剪后清单、原位重载' + (tPlay > 1 ? '(' + tPlay.toFixed(0) + 's)' : ''));
-                        this._redeliver(job, 'error').then(ok => {
-                            video.removeEventListener('pause', onPause);
-                            const playNow = wasPlaying && !userPaused;
-                            if (job.dead || video._adCutNative !== job || video.src !== job.cutUrl) return;   // 期间换集/换线了
-                            if (!ok) { this._revertNative(video, job, tPlay, playNow, 'error'); return; }
-                            let done = false, dl = 0;
-                            const om = () => {
-                                video.removeEventListener('loadedmetadata', om); done = true; clearTimeout(dl);
-                                if (video._adCutNative !== job || video.src !== job.cutUrl) return;
-                                if (tPlay > 1) { try { video.currentTime = tPlay; } catch (e) { } }
-                            };
-                            video.addEventListener('loadedmetadata', om);
-                            dl = setTimeout(() => {
-                                video.removeEventListener('loadedmetadata', om);
-                                if (done || job.dead || video._adCutNative !== job || video.src !== job.cutUrl) return;
-                                console.warn('[去插播] 重载剪后清单 ' + Math.round(this.RELOAD_META_MS / 1000) + 's 没拿到元数据 → 换回原地址');
-                                this._revertNative(video, job, tPlay, !video.paused, 'error');   // 此刻的状态(下面 play() 过 / 用户又暂停了)
-                            }, this.RELOAD_META_MS);
-                            job.reloadAt = performance.now();
-                            video.src = job.cutUrl;   // 同一个地址重设一遍 = 重新加载(服务器上的条目刚重交过)
-                            if (playNow) { try { const p = video.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
-                        }).finally(() => { job.retrying = false; });
+                        this._reloadJob(video, job, tPlay, wasPlaying, 'error');
                         return true;
                     }
                     this._revertNative(video, job, tPlay, wasPlaying, 'error');
                     return true;
                 }
                 return !!(video._adCutRestoredAt && performance.now() - video._adCutRestoredAt < 3000 && !video.error);
+            },
+            // 同一个 id 重交剪后清单 → 同一个地址重新装载 → 跳回原位置(tPlay,剪后时间轴)。出错(onNativeError,why='error')和
+            //   卡住(reloadInPlace,why='stuck')共用。出错的救不回来就换回原地址;卡住的不换(那条地址同样卡,而且广告会回到进度条里),交给卡顿换线
+            _reloadJob(video, job, tPlay, wasPlaying, why) {
+                const giveUp = (t, playing) => { if (why === 'error') this._revertNative(video, job, t, playing, 'error'); };
+                job.retrying = true;
+                video._adCutRestoredAt = performance.now();
+                // 重交要等 POST(最多 5s):这期间用户点了暂停 → 重载后别再自动播(不能拿出错那一刻的 wasPlaying 顶掉用户的暂停)
+                let userPaused = false;
+                const onPause = () => { userPaused = true; };
+                video.addEventListener('pause', onPause);
+                this._redeliver(job, why).then(ok => {
+                    video.removeEventListener('pause', onPause);
+                    const playNow = wasPlaying && !userPaused;
+                    if (job.dead || video._adCutNative !== job || video.src !== job.cutUrl) return;   // 期间换集/换线了
+                    if (!ok) { giveUp(tPlay, playNow); return; }
+                    let done = false, dl = 0;
+                    const om = () => {
+                        video.removeEventListener('loadedmetadata', om); done = true; clearTimeout(dl);
+                        if (video._adCutNative !== job || video.src !== job.cutUrl) return;
+                        if (tPlay > 1) { try { video.currentTime = tPlay; } catch (e) { } }
+                    };
+                    video.addEventListener('loadedmetadata', om);
+                    dl = setTimeout(() => {
+                        video.removeEventListener('loadedmetadata', om);
+                        if (done || job.dead || video._adCutNative !== job || video.src !== job.cutUrl) return;
+                        if (why === 'error') console.warn('[去插播] 重载剪后清单 ' + Math.round(this.RELOAD_META_MS / 1000) + 's 没拿到元数据 → 换回原地址');
+                        giveUp(tPlay, !video.paused);   // 此刻的状态(下面 play() 过 / 用户又暂停了)
+                    }, this.RELOAD_META_MS);
+                    job.reloadAt = performance.now();
+                    video.src = job.cutUrl;   // 同一个地址重设一遍 = 重新加载(服务器上的条目刚重交过)
+                    if (playNow) { try { const p = video.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
+                }).finally(() => { job.retrying = false; });
+            },
+            // 🔄 原位重新装载(vue._stuckReload:原生通道卡住了,查过线路是好的)。t = 播放器时间轴上的位置。剪过插播的 → 同一个 id 重交
+            //   (服务器上还在就续期,没了就重建)再装载;没剪过的(原地址)直接重新装载。返回 false = 现在做不了
+            reloadInPlace(video, t) {
+                try {
+                    if (!video) return false;
+                    const job = video._adCutNative, src = video.src;
+                    if (job && !job.dead && src === job.cutUrl) {
+                        if (job.retrying || !job.delivered || !job.body) return false;
+                        this._reloadJob(video, job, t, true, 'stuck');
+                        return true;
+                    }
+                    if (!/^https?:/i.test(src || '')) return false;
+                    const om = () => {
+                        video.removeEventListener('loadedmetadata', om);
+                        if (video.src === src && t > 1 && (video.currentTime || 0) < 0.5) { try { video.currentTime = t; } catch (e) { } }
+                    };
+                    video.addEventListener('loadedmetadata', om);
+                    video.src = src;
+                    try { const p = video.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
+                    return true;
+                } catch (e) { return false; }
             },
             // 放弃剪后清单、换回原地址续播(tPlay = 剪后时间轴上的位置)。播起来过的记下 video._adCutLost:回到前台/联网时 reattach() 再接上
             _revertNative(video, job, tPlay, wasPlaying, why) {
@@ -20595,6 +21019,7 @@
                     epRangePick: null,   // 📱 展开后点过的分段标签 { u: 点的时候在播的集地址, k: 第几段 };换了集 / 收起再展开就不算了,回到在播那段(见 epRng)
                     epsBelow: (function () { try { return localStorage.getItem('donggua_eps_dock') === 'below'; } catch (e) { return false; } })(),   // 💻 电脑上选集放视频下面(默认放右边一栏)   // 📱 默认风格手机上选集一行横滑,true = 展开成整张网格(「全部 N 集」)
                     imageMap: {}, fallbackMap: {}, heroList: [],   // 轮播当前第几张不放这里(放这里 6 秒一切就整页重渲),在 <dg-hero-dots> 里
+                    noTmdb: false,   // 站长没配 TMDB:分类浏览(只有 TMDB 有)的入口都收起来
                     heroState: 'wait',   // 轮播:'wait' 等数据(占住高度,见 .hero-ph)/ 'ok' 有了 / 'none' 拿不到(撤掉占位)
                     infoBgSize: (window.devicePixelRatio || 1) >= 2 ? 'w1280' : 'w780',   // 「更多信息」弹窗顶部背景图(框最宽 800px、半透明),不用原图
                     pastCompactThreshold: false,  // 滚动越过 400px(用于搜索框 compact)；仅阈值翻转时更新，避免每帧重渲染
@@ -20731,6 +21156,12 @@
                     fbCtx: null,
                     feedbackAnon: false,
                     feedbackOn: false,   // 📣 站长后台开了反馈中心(/api/config feedback_enabled);关 = 只有原来的求片,不显示各处「反馈」入口
+                    // ✉️ 有回复时发邮件:站长配了发信没有(/api/config feedback_mail)、填的邮箱(打开网页期间留着,再报一条不用重填)、
+                    //   机场账号的登录邮箱(打码;有它就不用填)、「补充信息重新提交」时原来那条留的邮箱(打码;不另填就沿用)
+                    feedbackMail: false,
+                    fbEmail: '',
+                    fbAccMail: '',
+                    fbOldMail: '',
                     fbKinds: [
                         { v: 'playback', label: '播放问题', icon: 'fas fa-play-circle' },
                         { v: 'request', label: '求片', icon: 'fas fa-paper-plane' },
@@ -20778,7 +21209,7 @@
                     autoFastest: (function () { try { return localStorage.getItem('donggua_auto_fastest') === 'true'; } catch (e) { return false; } })(),
                     fastestPicking: false,   // 正在找最快的线路(标题旁显示)
                     autoPicking: false,      // ⏳ 自动选中的线路起播前还在过视频测速闸(_segPick):播放器接着盖「正在加载」
-                    introBtn: { show: false, label: '跳过片头', to: 0, start: 0, kind: 'op', flag: '_introSkipped' },   // 悬浮按钮状态(由 skipManager.check 驱动)
+                    introBtn: { show: false, label: '跳过片头', to: 0, start: 0, kind: 'op', flag: '_introSkipped', cd: null, cdp: 0 },   // 悬浮按钮状态(由 skipManager.check 驱动);cd/cdp = 片尾自动切下一集的倒数(剩几秒 / 走了多少)
                     coverScale: (function () { try { return parseFloat(localStorage.getItem('donggua_cover_scale')) || 1; } catch (e) { return 1; } })(),  // 📐 封面+文字等比缩放(几档,跨设备)
                     coverScaleLevels: [{ v: 0.9, label: '小' }, { v: 1.0, label: '标准' }, { v: 1.15, label: '大' }, { v: 1.35, label: '特大' }],
                     // 🔘 按钮大小:s / m / l(m = 原样);<html data-btn> 由 head 里的脚本一进页面就挂好,这里只记住现在是哪档
@@ -21245,7 +21676,7 @@
                         popular: this.popularShown.length >= 4,
                         live: this.liveEnabled && this.liveHomeChannels.length > 0,
                         calendar: this.calHas,
-                        catnav: true,
+                        catnav: !this.noTmdb,
                     };
                     const row = key => ({ id: 'row:' + key, k: 'row', key, config: this.rowConfigs[key] });
                     const out = [], used = new Set(['randomRow']);
@@ -21264,7 +21695,7 @@
                 // 偏好设置里列出的板块 / 榜单 / 自选分类:站长没开的(直播 / 收藏 / 追剧周表)不列
                 homeLayoutView() {
                     return this.homeLayout
-                        .filter(s => !(s.k === 'live' && !this.liveEnabled) && !(s.k === 'fav' && !this.favoritesEnabled) && !(s.k === 'calendar' && this.cal.enabled === false) && !(s.k === 'hotlists' && !(this.hotPl && this.hotPl.on)))
+                        .filter(s => !(s.k === 'live' && !this.liveEnabled) && !(s.k === 'fav' && !this.favoritesEnabled) && !(s.k === 'catnav' && this.noTmdb) && !(s.k === 'calendar' && this.cal.enabled === false) && !(s.k === 'hotlists' && !(this.hotPl && this.hotPl.on)))
                         .map(s => {
                             if (DgHome.isRow(s.k)) { const c = this.rowConfigs[s.k.slice(4)]; return c ? { k: s.k, l: c.title, icon: c.icon || 'fa-film', on: s.on, row: true } : null; }
                             if (DgHome.isCustom(s.k)) return { k: s.k, l: s.l, icon: 'fa-thumbtack', on: s.on, row: true, custom: true };
@@ -21524,7 +21955,7 @@
                     });
                     // 排序:片名就是搜的词的排最前(12-08 用户:搜「繁花」那部被一堆「繁花XX」短剧挤到第 16 个)→ 只多了季数 / 版本的 → 其他;
                     //   同一档里线路多的在前(以前只看线路多少)。搜的词用 searchedKw(这次真正发出去的词,不跟着输入框变)+ 繁体换成的简体词 + 纠错后的词
-                    const qs = [this.searchedKw, this.searchHans, this.searchFix && this.searchFix.to], rk = new Map();
+                    const qs = [this.searchedKw, this.searchHans, ...(this.searchFix ? this.searchFix.names : [])], rk = new Map();
                     const rankOf = g => { let r = rk.get(g); if (r === undefined) { r = DgTitle.rank(g.name, qs); rk.set(g, r); } return r; };
                     return this._kzSnapGroups(out).sort((a, b) => (rankOf(a) - rankOf(b)) || (b.sources.length - a.sources.length));
                 },
@@ -21579,6 +22010,31 @@
                 },
                 slowSources() {
                     return this.availableSources.filter(s => s.latency >= 600);
+                },
+                // 🆕 各线路更新到哪(DgEpFresh):只比列表里显示出来的线路;当前线路用选集列表(「刷新集数」后的那份)。
+                //   「继续观看」恢复的是当时的快照(_epOld),新出的集它没有:等补齐线路拿这次搜到的选集比过了才算,不然整排线路都像落后。
+                //   ui:线路 → 小标。各线路一样新时不标(只标「没有正片」的);有线路落后时,落后的标「到12-18上」,有最新一集的都标「最新」
+                //   (原来有最新一集的占多数时不标「最新」,怕一整排都是;用户 12-21 说只看得到谁落后、看不出哪条最新 → 都标)。没标的 = 看不出来的
+                epFresh() {
+                    const g = this.currentGroup;
+                    if (!g || g._isLive || g._offlineCtx || this.previewLocked) return null;
+                    const list = this.availableSources.filter(s => !s._epOld && !s._kzMismatch);
+                    if (list.length < 2) return null;
+                    const cs = this.currentSource, eps = this.episodeList || [];
+                    const r = DgEpFresh.analyze(list.map(s => ({ id: s, year: s.vod_year, names: (s === cs && eps.length) ? eps.map(e => e.name) : this._srcEpNames(s) })), Date.now());
+                    const ui = new Map(), lt = r.latest;
+                    r.by.forEach((x, s) => {
+                        if (x.st === 'none') ui.set(s, { c: 'none', t: '没有正片', tip: '这条线路只有花絮、纯享、预告这些，没有正片' });
+                        else if (x.st === 'old') ui.set(s, { c: 'old', t: '到' + x.label, tip: '这条线路只更新到「' + x.name + '」，别的线路已经有' + lt.label });
+                        else if (r.anyOld) ui.set(s, { c: 'new', t: '最新', tip: '这条线路有最新一集「' + x.name + '」' });
+                    });
+                    return { r, ui };
+                },
+                // 🆕 选集里补上的新集:别的线路有、当前线路还没有的(当前线路落后 / 只有花絮时才有,见 DgEpFresh.extras;点了 playEpExtra 换线路)
+                epExtras() {
+                    const f = this.epFresh, cs = this.currentSource;
+                    if (!f || !cs || this.loadingDetail || !(this.episodeList || []).length) return null;
+                    return f.r.extras(cs);
                 }
             },
             watch: {
@@ -21842,6 +22298,9 @@
                             console.warn('[Config] 服务器不可达,使用本地缓存配置(离线/弱网模式)');
                         }
                         TMDB_API_KEY = config.tmdb_api_key;
+                        this.noTmdb = !TMDB_API_KEY;
+                        HOME_DB = config.home_source === 'douban';
+                        if (HOME_DB) for (const k of HOME_ROW_KEYS) if (this.rowConfigs[k]) this.rowConfigs[k].sortMode = '';   // 豆瓣的榜单只有一种排法:不显示「最新 / 热门」切换
 
                         // 保存 CORS 代理 URL（用于资源站 API 中转）。支持多代理:cors_proxy_urls 数组做冗余,
                         //   corsProxyUrl 取第一个作【当前主代理】(所有既有 `${corsProxyUrl}/?url=` 照常);
@@ -21869,6 +22328,7 @@
                         this.requestsEnabled = !!config.requests_enabled;
                         this.feedbackOn = !!config.feedback_enabled;
                         this.feedbackAnon = !!config.feedback_anon;   // 📣 没登录也能交反馈(整站登录墙开着时服务器给 false)
+                        this.feedbackMail = !!config.feedback_mail;   // ✉️ 有回复时能发邮件 → 表单里出选填的邮箱
                         // ⏱️ 实测观看时长 + 分享统计(服务器 sqlite 且没设 STATS_DISABLE 才开;离线用缓存配置时照常累计,联网补发)
                         this.watchStatsEnabled = !!config.watch_stats;
                         if (this.watchStatsEnabled) {
@@ -21914,7 +22374,7 @@
                     }
 
                     // 2. 如果获取到了 Key，加载数据(试看时首页被播放页盖着,登录后再加载)
-                    if (TMDB_API_KEY && !trial) {
+                    if ((TMDB_API_KEY || HOME_DB) && !trial) {
                         updateStatus('正在加载首页内容...');
                         try {
                             // ⏱️ 最多等 6s:弱网时 Hero 慢到/拉不回来就先放行进应用(它完成后仍会自行填充),
@@ -21931,7 +22391,7 @@
                     } else {
                         // 这次不拉轮播(没配 TMDB / 试看中):撤掉占位,免得首页留一块空白;试看转正后 fetchHero 会再占上
                         this.heroState = 'none';
-                        if (!TMDB_API_KEY) {
+                        if (!TMDB_API_KEY && !HOME_DB) {
                             console.warn('TMDB_API_KEY 未配置');
                             updateStatus('⚠️ API 未配置');
                         }
@@ -22356,7 +22816,8 @@
                                     // 服务器优先：直接用服务器数据覆盖本地进度
                                     localStorage.setItem(key, JSON.stringify({
                                         time: item.progressTime,
-                                        date: item.watchedAt
+                                        date: item.watchedAt,
+                                        ...(typeof item.progressMain === 'number' && item.lastSourceKey ? { c: item.progressMain, s: item.lastSourceKey } : {})
                                     }));
                                 }
                             });
@@ -22549,7 +23010,8 @@
 
                 // 添加到观看历史（包含 groupData 用于直接播放）
                 // srcKey:调用方自己指定「上次用的线路」(短剧竖屏刷不经过 currentSource);不传 = 当前播放页的线路
-                addToWatchHistory(name, poster, episode, progress, duration, groupData, srcKey) {
+                // main:正片时间(去掉插播,见 _posNow),在别的线路 / 别的设备上接着放用;不传 = 不知道
+                addToWatchHistory(name, poster, episode, progress, duration, groupData, srcKey, main) {
                     // 🎟️ 试看(没登录)不记:没加载本机历史,这时写进去会把这台设备原有的历史整个盖掉
                     if (this.trial.on) return;
                     // 重新观看 → 作废该剧的删除墓碑(否则同步时会被压制成"已删")
@@ -22598,6 +23060,7 @@
                         // 精确播放进度（秒），用于跨设备恢复播放位置
                         progressTime: Math.round(progress) || 0,
                         progressDuration: Math.round(duration) || 0,
+                        ...(typeof main === 'number' && isFinite(main) ? { progressMain: Math.round(main) } : {}),
                         watchedAt: new Date().toISOString(),
                         // 记住用户最后使用的资源站
                         lastSourceKey: srcKey || this.currentSource?.site_key || null,
@@ -22869,6 +23332,7 @@
                 // 📰 杂志风首页的小工具
                 magArt(item, size) {
                     if (!item) return this.getPosterUrl('');
+                    if (/^\/dbp/.test(item.backdrop_path || '')) return '/api/tmdb-image/' + size + item.backdrop_path;   // 🏠 豆瓣的剧照:只有本站服务器会拿,TMDB 反代上没有
                     if (item.backdrop_path) return String(TMDB_BACKDROP_URL || this.TMDB_BACKDROP_URL || '/api/tmdb-image/original').replace(/\/original$/, '/' + size) + item.backdrop_path;
                     return this.getPosterUrl(item.poster_path);
                 },
@@ -23043,10 +23507,12 @@
                         console.log('[观看历史] 使用保存的数据直接播放');
 
                         // 确保所有 sources 有 site_key
+                        // _epOld:选集是当时的快照,新出的集没有 → 「更新到哪」先不比它(epFresh),补齐线路拿到这次搜到的选集 / 刷新集数以后才算
                         const sourcesWithKey = item.groupData.sources.map((s, idx) => ({
                             ...s,
                             site_key: s.site_key || (s.site_name + '_' + idx),
-                            latency: s.latency || 500
+                            latency: s.latency || 500,
+                            _epOld: true
                         }));
 
                         try { this._segSharedLoad(); } catch (e) { }
@@ -23060,6 +23526,8 @@
 
                         // 设置 rawList（用于显示资源站列表和允许切换）
                         this.rawList = sourcesWithKey;
+                        // 🆕 从收藏点进来:快照看不出谁有新集,照旧先接着上次那条放;刷新集数 / 补齐线路回来再看它落没落后(_newestCheck)
+                        try { this._newestBegin(this.currentGroup); } catch (e) { }
 
                         // 选择最佳资源：优先使用用户上次选择的资源站
                         let bestSource = null;
@@ -23667,7 +24135,7 @@
                     if (explicit) clearTimeout(this.searchTimer);   // 回车之后,停顿自动搜别再跑一遍
                     try { this._segSharedLoad(); } catch (e) { }   // 🌏 搜完多半要打开剧:先把同地区的视频测速拉来
                     const b = this.browse;
-                    const p = DgCatalog.fromSearch(this.keyword);
+                    const p = this.noTmdb ? null : DgCatalog.fromSearch(this.keyword);   // 没配 TMDB 就没有分类页:分类词也当片名搜
                     if (!p) {
                         // 停顿时按分类词自动打开的浏览页、用户其实在打片名(谍战 → 谍战深海之惊蛰):先收掉,返回时直接回首页
                         if (b.open && b.auto && !this.searched) this.closeBrowse(true);
@@ -24562,7 +25030,10 @@
                     let i = all.indexOf(failingSource);
                     if (i < 0 && failingSource) i = all.findIndex(s => s.site_key === failingSource.site_key);
                     const order = i >= 0 ? all.slice(i + 1).concat(all.slice(0, i)) : all.slice();
-                    const cands = order.filter(s => s !== failingSource && s._failNav !== _navSeq && !s._kzMismatch);
+                    let cands = order.filter(s => s !== failingSource && s._failNav !== _navSeq && !s._kzMismatch);
+                    // 🐢 这次打开里因为卡住刚离开的、3 分钟内问过打不开的(_stallSwitch / _firstAlive)排到后面:别的都不行了再回头试
+                    const later = s => s._stallNav === _navSeq || !!(s._deadAt && Date.now() - s._deadAt < 180000);
+                    cands = cands.filter(s => !later(s)).concat(cands.filter(later));
                     return cands.find(s => this._sourceHasEpisode(s, curEpName) !== false) || cands[0] || null;
                 },
                 // 投屏功能：纯粹的原生实现
@@ -25416,7 +25887,7 @@
                 },
                 _trialRunDeferred() {
                     this._trialBoot = null;
-                    if (TMDB_API_KEY) {
+                    if (TMDB_API_KEY || HOME_DB) {
                         try { const p = this.fetchHero(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
                         try { this.fetchAllLists(); } catch (e) { }
                     }
@@ -25837,10 +26308,13 @@
                         }
                     }
 
-                    const url = `/api/tmdb-proxy?path=${encodeURIComponent(config.path)}&page=${config.page}&${config.params}${sortParam}`;
+                    const db = HOME_DB && !config.custom;   // 🏠 自选分类只有 TMDB 有
+                    const url = db ? `/api/home/douban?row=${key}&page=${config.page}`
+                        : `/api/tmdb-proxy?path=${encodeURIComponent(config.path)}&page=${config.page}&${config.params}${sortParam}`;
                     return tmdbFetch(url)
                         .then(res => res.json())
                         .then(data => {
+                            if (db && data.pending) return this._homeDbLater(key);
                             if (data.results) {
                                 // 保存总页数信息
                                 if (data.total_pages) {
@@ -25860,6 +26334,28 @@
                             }
                         })
                         .catch(err => console.error(`Fetch error for ${key}:`, err));
+                },
+
+                // 🏠 豆瓣的榜单服务器还没拉到(刚装好 / 刚切过来的头几分钟):隔 10 秒再问一次,最多问 5 分钟
+                _homeDbLater(key) {
+                    const n = this._homeDbTries || (this._homeDbTries = {});
+                    n[key] = (n[key] || 0) + 1;
+                    if (n[key] <= 30) setTimeout(() => { key === 'hero' ? this.fetchHero(true) : this.fetchRow(key); }, 10000);
+                },
+                // 🏠 首页用豆瓣时的随机盲盒:服务器把所有榜单混在一起,一小时换一次顺序;这里再洗一遍
+                async _homeDbRandom(loadMore) {
+                    const c = this.rowConfigs.randomRow;
+                    if (loadMore && c.page >= (c.totalPages || 1)) return;
+                    c.page = loadMore ? c.page + 1 : 1;
+                    try {
+                        const d = await (await tmdbFetch('/api/home/douban?row=randomRow&page=' + c.page)).json();
+                        if (d.pending) return this._homeDbLater('randomRow');
+                        c.totalPages = d.total_pages || 1;
+                        const old = (loadMore && this.rowLists.randomRow) || [], seen = new Set(old.map(x => x.id));
+                        const add = (d.results || []).filter(x => !seen.has(x.id));
+                        for (let i = add.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [add[i], add[j]] = [add[j], add[i]]; }
+                        this.rowLists.randomRow = old.concat(add);
+                    } catch (e) { console.error('[随机盲盒] 加载失败:', e); }
                 },
 
                 // 隐秘切换排序模式
@@ -25946,6 +26442,7 @@
                 async fetchRandomMixed(loadMore = false) {
                     const config = this.rowConfigs.randomRow;
                     if (!config) return Promise.resolve();
+                    if (HOME_DB) return this._homeDbRandom(loadMore);
 
                     // 使用日期 + 小时作为种子，同一小时内的请求会使用相同的参数，可以命中缓存
                     const now = new Date();
@@ -26290,6 +26787,13 @@
                     }
                 },
                 calPickDay(day) { if (day !== this.cal.day) this.loadCalendar(day); },
+                // 📅 点追剧日历里的剧:照旧按片名搜;从搜索结果打开这部时,自动选线挑有最新一集的线路(见 _newestBegin)
+                calOpen(it) {
+                    const t = it && it.title;
+                    if (!t) return;
+                    this._newestWant = { name: String(t), at: Date.now() };
+                    this.autoSearch(t);
+                },
                 calPickCat(k) {
                     if (k === this.cal.cat) return;
                     this.cal.cat = k;
@@ -26739,11 +27243,13 @@
                     }
                     this.$nextTick(() => this.onFavPopRowScroll('favRow', 'fav'));
                 },
-                // 点收藏卡片:有观看历史就和"继续观看"完全一样(续播上次的集数/进度/线路);没看过就按片名搜索打开
+                // 点收藏卡片:有观看历史就和"继续观看"完全一样(续播上次的集数/进度/线路);没看过就按片名搜索打开。
+                //   追更的剧要看新集:这次打开要「有最新一集」的线路(上次那条落后就换,见 _newestBegin)
                 openFavorite(item) {
                     const d = (item && item.data) || {};
                     const name = d.name || (item && item.fav_id) || '';
                     if (!name) return;
+                    this._newestWant = { name: String(name), at: Date.now() };
                     const h = (this.watchHistory || []).find(x => x && x.name === name &&
                         (!d.workSig || !x.groupData || !x.groupData._workSig || x.groupData._workSig === d.workSig));
                     if (h) { this.playFromHistory(h); return; }
@@ -28183,6 +28689,8 @@
                     if (!this.requestsEnabled) return;
                     this.reqForm = { name: '', aka: '', year: '', cast: '', note: '' };
                     this.reqRefillFromId = null;
+                    this.fbOldMail = '';
+                    this.fbAccMail = this.feedbackMail ? this._fbAccountMail() : '';
                     this.fbCat = '';
                     this.fbCtx = (ctx && typeof ctx === 'object') ? ctx : this._fbSnapshot();
                     this.reqKind = !this.feedbackOn ? 'request' : ['request', 'playback', 'other'].includes(kind) ? kind : '';   // 反馈中心关着 = 只有求片
@@ -28190,6 +28698,21 @@
                     this.loadMyRequests();
                 },
                 fbSetKind(k) { this.reqKind = k; },
+                // 必填的都填了没有(提交按钮能不能点)
+                fbReady() {
+                    const k = this.reqKind || 'request', name = this.reqForm.name.trim();
+                    if (k === 'request') return !!name;
+                    if (k === 'playback') return !!(this.fbCat && ((this.fbCtx && this.fbCtx.title) || name));
+                    return this.reqForm.note.trim().length >= 2;
+                },
+                // ✉️ 机场账号的登录邮箱(打码):回复直接发过去,不用再填;没登录 / 独立密码登录 = ''
+                _fbAccountMail() {
+                    try {
+                        if (!/^v2board_/.test(this.syncToken || '') || localStorage.getItem('emax_auth_type') !== 'v2board') return '';
+                        const e = (localStorage.getItem('emax_v2board_email') || '').trim();
+                        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e.replace(/^(.)[^@]*(@.*)$/, '$1***$2') : '';
+                    } catch (e) { return ''; }
+                },
                 // 没登录时的本机反馈键(随机 32 位;服务器只存它的哈希)。create=false 时没有就返回 ''(只是看「我的反馈」不用生成)
                 _fbAnonKey(create) {
                     try {
@@ -28280,6 +28803,7 @@
                             try {
                                 const a = window.adClipSkip && window.adClipSkip.status && window.adClipSkip.status();
                                 if (a && typeof a === 'object') o.adcut = String(a.channel || '') + (a.enabled === false ? ' · 跳广告关' : '') + (a.actions ? ' · 跳过 ' + (Array.isArray(a.actions) ? a.actions.length : a.actions) + ' 次' : '');
+                                if (this._stuckN) o.adcut = (o.adcut ? o.adcut + ' · ' : '') + '卡住原位重装 ' + this._stuckN + ' 次';
                             } catch (e) { }
                         }
                     } catch (e) { }
@@ -28310,6 +28834,7 @@
                         this.fbCtx = (c && typeof c === 'object') ? c : this._fbSnapshot();
                     }
                     this.reqRefillFromId = r.id || null;
+                    this.fbOldMail = this.feedbackMail && !this.fbAccMail ? (r.mail_to || '') : '';
                     this.$nextTick(() => {
                         const panel = document.querySelector('.req-modal .req-form');
                         if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -28324,10 +28849,9 @@
                 async submitRequest() {
                     const kind = this.reqKind || 'request';
                     const f = this.reqForm;
-                    if (this.reqSubmitting) return;
-                    if (kind === 'request' && !f.name.trim()) return;
-                    if (kind === 'playback' && (!this.fbCat || !((this.fbCtx && this.fbCtx.title) || f.name.trim()))) return;
-                    if (kind === 'other' && f.note.trim().length < 2) return;
+                    if (this.reqSubmitting || !this.fbReady()) return;
+                    const mail = this.feedbackMail && !this.fbAccMail ? String(this.fbEmail || '').trim() : '';
+                    if (mail && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(mail)) { alert('邮箱格式不对，检查一下；不想留邮箱就清空'); return; }
                     const auth = (this.syncToken || this.feedbackAnon) ? this._fbAuth(true) : null;
                     if (!auth) { this.showRequestModal = false; if (this.promptLogin) this.promptLogin(); return; }
                     this.reqSubmitting = true;
@@ -28340,6 +28864,8 @@
                             if (kind === 'playback') { body.name = (ctx.title || f.name || '').trim(); body.category = this.fbCat; }
                             body.ctx = ctx;
                         }
+                        if (mail) body.email = mail;
+                        if (this.reqRefillFromId) body.refill = this.reqRefillFromId;   // 没另填邮箱就沿用原来那条留的
                         const r = await fetch('/api/requests', {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(body)
@@ -28358,7 +28884,11 @@
                             this.reqForm = { name: '', aka: '', year: '', cast: '', note: '' };
                             this.fbCat = '';
                             await this.loadMyRequests();
-                            if (this.showMiniToast) this.showMiniToast(kind === 'request' ? '✅ 求片已提交，处理后会在「我的求片」给出结果' : '✅ 收到了，谢谢！处理结果会显示在「我的反馈」里');
+                            const to = mail || this.fbAccMail || this.fbOldMail;
+                            this.fbOldMail = '';
+                            if (this.showMiniToast) this.showMiniToast(kind === 'request'
+                                ? '✅ 求片已提交，' + (to ? '有结果会发邮件到 ' + to : '处理后会在「我的求片」给出结果，记得回来看看')
+                                : '✅ 收到了，谢谢！' + (to ? '有回复会发邮件到 ' + to : '处理结果会显示在「我的反馈」里，记得回来看看'));
                             // 🔔 「有结果时通知你？」:等弹窗关掉、toast 消失后再弹(不叠在弹窗上);没登录没有推送
                             if (this.syncToken) { try { this._pushAskQueue('req'); } catch (e) { } }
                         } else { alert('提交失败: ' + (r.error || '')); }
@@ -28408,20 +28938,22 @@
                     }
                 },
 
-                fetchHero() {
+                fetchHero(again) {
                     // 占位(.hero-ph):还没有轮播就先占住高度;tmdbFetch 没有超时,12s 还没回来就撤掉占位(晚到的数据照样会显示)
-                    if (!this.heroList.length) this.heroState = 'wait';
+                    //   again = 隔一会儿再问的(见 _homeDbLater):占位已经撤了,别每次又闪一下
+                    if (!this.heroList.length && !again) this.heroState = 'wait';
                     const guard = setTimeout(() => { if (!this.heroList.length) this.heroState = 'none'; }, 12000);
-                    return tmdbFetch(`/api/tmdb-proxy?path=${encodeURIComponent('/trending/all/week')}`)
+                    return tmdbFetch(HOME_DB ? '/api/home/douban?row=hero' : `/api/tmdb-proxy?path=${encodeURIComponent('/trending/all/week')}`)
                         .then(res => res.json())
                         .then(data => {
+                            if (HOME_DB && data.pending) this._homeDbLater('hero');
                             if (data.results) {
                                 this.heroList = data.results.filter(i => i.backdrop_path).slice(0, 5).map(item => ({
                                     title: item.title || item.name,
                                     originalTitle: item.original_title || item.original_name || '',  // 原始标题（通常是英文）
                                     overview: item.overview || '精彩内容不容错过',
                                     // 按屏幕挑的尺寸(TMDB_HERO_SIZE),不再一律原图
-                                    backdrop: String(TMDB_BACKDROP_URL).replace('/original', '/' + TMDB_HERO_SIZE) + item.backdrop_path,
+                                    backdrop: this.magArt(item, TMDB_HERO_SIZE),
                                     rawData: item
                                 }));
                                 // 指示条(<dg-hero-dots>)看到换了一批会自己回到第 1 张
@@ -28449,6 +28981,7 @@
                     const name = queryName || key;
                     if (this.imageMap[key] || this.fallbackMap[key]) return;
                     this.fallbackMap[key] = true;
+                    if (this.noTmdb) return;
                     let cleanName = name.replace(/第[0-9一二三四五六七八九十]+[季部]/g, '').replace(/Season\s*\d+/ig, '').replace(/S\d{1,2}/ig, '').replace(/(HD|BD|1080P|720P|4K|202\d|TC|TS).*/i, '').trim();
                     tmdbFetch(`/api/tmdb-proxy?path=${encodeURIComponent('/search/multi')}&query=${encodeURIComponent(cleanName)}`)
                         .then(res => res.json()).then(data => {
@@ -28465,6 +28998,7 @@
                 autoSearch(name, originalTitle = '') {
                     this.keyword = name;
                     this._originalTitle = originalTitle;  // 保存原始标题用于搜索
+                    this._originalFor = name;   // 只给这个片名用:之后在搜索框里打别的词,不能再把上一张卡的原名带去一起搜
                     this.doSearch();
                 },
                 clearSearch() { this.searched = false; this.keyword = ''; this.rawList = []; this._originalTitle = ''; this.searchFix = null; this.searchedKw = ''; this.searchHans = ''; },
@@ -28512,10 +29046,10 @@
 
                     // 构建搜索 URL，包含原始标题用于智能搜索
                     let url = `/api/search?wd=${encodeURIComponent(this.keyword)}&stream=true`;
-                    if (this._originalTitle && this._originalTitle !== this.keyword) {
+                    if (this._originalTitle && this._originalFor === this.keyword && this._originalTitle !== this.keyword) {
                         url += `&original=${encodeURIComponent(this._originalTitle)}`;
                     }
-                    // 🔤 打错字纠错:服务器在片库里对不上原词时按最像的那部一起搜,发 event: fix。深链(片名是准的)和点了「只搜原词」的不纠
+                    // 🔤 名字对不上:原词在资源站里搜不到时,服务器把又名是它的 / 打错字的 / 相近的片名一起搜,发 event: fix。深链(片名是准的)和点了「只搜原词」的不要
                     const _fixOn = !this._noFixOnce && !(this._deepLink && !this._deepLink.done);
                     this._noFixOnce = false;
                     this.searchFix = null;
@@ -28529,7 +29063,7 @@
                         try { const f = JSON.parse(e.data); if (f && f.to && this._evtSource === _fixEs) this.searchHans = String(f.to); } catch (err) { }
                     });
                     this._evtSource.addEventListener('fix', (e) => {
-                        try { const f = JSON.parse(e.data); if (f && f.to && this._evtSource === _fixEs) this.searchFix = { from: String(f.from || this.keyword), to: String(f.to) }; } catch (err) { }
+                        try { const f = JSON.parse(e.data); if (f && f.to && this._evtSource === _fixEs) this.searchFix = { from: String(f.from || this.keyword), to: String(f.to), how: String(f.how || ''), names: (Array.isArray(f.names) && f.names.length ? f.names : [f.to]).map(String) }; } catch (err) { }
                     });
                     if (this._deepLink && !this._deepLink.done) this._deepLink.es = this._evtSource;   // 深链(同名)用的是这条
 
@@ -28625,6 +29159,7 @@
                     // 🧭 进入新剧详情：自增导航令牌并记录，用于作废本次测速期间被切换走的残留回调
                     _navSeq++;
                     const _openSeq = _navSeq;
+                    try { this._newestBegin(group); } catch (e) { }   // 🆕 从收藏 / 追剧日历点进来:自动选线只在有最新一集的线路里挑(_newestPool)
                     this.previewLocked = false;  // 🔒 真实流程接管，解除未登录预览锁定态
                     this.deepLinkLoading = false;  // ⏳ 真实详情接管，解除深链加载态
                     this.refreshingEpisodes = false;
@@ -28653,7 +29188,7 @@
                         gatePending = true;
                         const alive = () => _openSeq === _navSeq && this._manualPickNav !== _openSeq;
                         let final = pick;
-                        const getS = () => this.currentGroup && this.currentGroup.sources;
+                        const getS = () => this._newestPool(this.currentGroup && this.currentGroup.sources);
                         // 🚀 开了「自动选最快」:同一档里没测过、可能更快的线路都测(最多 6 条);没开:只测挑出来的那条(没测过时)
                         const fastest = this.autoFastOn();
                         // ⏳ 闸在等:播放器上接着盖「正在加载」(测延迟已完、还没 switchSource 时别黑着)。标志记在这次打开名下:
@@ -28674,8 +29209,10 @@
                         if (_openSeq !== _navSeq) return;  // 🧭 已切换到别的剧，停止自动选源
                         if (hasAutoSelected || this._manualPickNav === _openSeq) return;   // 用户已手动选了线路:自动选源让路
                         if (!this.currentGroup || !this.currentGroup.sources) return;
+                        // 🆕 候选线路:要最新一集(从收藏 / 追剧日历进来)/ 深链指定了集(分享、更新提醒)时,先不挑落后的 / 没有那一集的线路(见 _newestPool)
+                        const pool = this._newestPool(this.currentGroup.sources);
                         if (prefK) {
-                            const ps = this.currentGroup.sources.find(s => s.site_key === prefK && !this._isKzSource(s));
+                            const ps = pool.find(s => s.site_key === prefK && !this._isKzSource(s));
                             if (ps && ps.latency === '...' && Date.now() - _openT0 < 2500) return;
                             const pc = ps ? this._srcReachClass(ps) : -1;
                             if (ps && (pc === 0 || pc === 1) && !ps._segNa && !(this.dgAnon && this.srcHdLocked(ps))) {
@@ -28685,7 +29222,7 @@
                                 return;
                             }
                         }
-                        const r = this._earlyPick(this.currentGroup.sources, Date.now() - _openT0, FAST_THRESHOLD, EARLY_RETURN_COUNT);
+                        const r = this._earlyPick(pool, Date.now() - _openT0, FAST_THRESHOLD, EARLY_RETURN_COUNT);
                         if (!r) return;   // 空手不烧标志:等下一个测速回调 / 1.2s 复查 / 3s 定时器 / 测速完成路径
                         hasAutoSelected = true;
                         autoSwitch(r.src, 1, `[快速返回] ${r.why}，自动选择: ${r.src.site_name} (${r.src.latency}ms ${this._srcLogTag(r.src)})`);
@@ -28712,8 +29249,9 @@
                         // 📡 服务器测速档(用户端多半播不了,海外用户就是"海外受限")在 3s 时只有【没有线路还在测】才可选:
                         //    否则直连/代理还在测、先选上一条注定播不了的,起播反而更慢(实测兰香如故生产环境 3s 选中 dyttzy)。
                         //    还在测时交给 6.5s 的晚定时器 / 测速完成路径(都不烧空标志)。
-                        const testing = this.currentGroup.sources.some(s => s.latency === '...');
-                        const pick = this._autoPick(this.currentGroup.sources, testing ? 1 : 2);
+                        const pool = this._newestPool(this.currentGroup.sources);
+                        const testing = pool.some(s => s.latency === '...');
+                        const pick = this._autoPick(pool, testing ? 1 : 2);
                         if (pick) {
                             hasAutoSelected = true;
                             autoSwitch(pick, testing ? 1 : 2, `[超时返回] ${MAX_WAIT_TIME}ms后自动选择: ${pick.site_name} (${pick.latency}ms ${this._srcLogTag(pick)})`);
@@ -28725,7 +29263,7 @@
                         if (_openSeq !== _navSeq) return;
                         if (hasAutoSelected || this._manualPickNav === _openSeq) return;   // 用户已手动选了线路:自动选源让路
                         if (!this.currentGroup || !this.currentGroup.sources) return;
-                        const pick = this._autoPick(this.currentGroup.sources, 2);
+                        const pick = this._autoPick(this._newestPool(this.currentGroup.sources), 2);
                         if (pick) {
                             hasAutoSelected = true;
                             autoSwitch(pick, 2, `[超时返回] 6.5s 兜底自动选择: ${pick.site_name} (${pick.latency}ms ${this._srcLogTag(pick)})`);
@@ -28938,7 +29476,7 @@
                     if (!gatePending && (!hasAutoSelected || !this.currentSource)) {
                         // 可达性分档依次找:直连(+无广告 kz) → 代理(CF Worker 能拉到、用户端能播) → 服务器测速(可能播不了，靠自动换源兜底)
                         //   → 🎌 maccms 全不可用才轮到其余 Kazumi 源(年份对不上的不自动选)。档内按广告分级挑(_pickPreferred)
-                        const pick = this._autoPick(this.currentGroup.sources, 3);
+                        const pick = this._autoPick(this._newestPool(this.currentGroup.sources), 3);
                         if (pick) {
                             await autoSwitch(pick, 3, `[测速完成] 自动选择线路: ${pick.site_name} (${pick.latency}ms ${this._srcLogTag(pick)})`);
                         }
@@ -29226,6 +29764,7 @@
                             source._cachedDetail = detail;
                             source.vod_play_url = detail.vod_play_url;
                             source.vod_content = detail.vod_content || detail.vod_blurb || '';
+                            source._epOld = false;   // 选集是刚拉的:「更新到哪」可以比它了(见 epFresh)
                             // 记住当前正在播放的集数
                             const currentEpName = this.episodeList?.find(ep => ep.url === this.currentUrl)?.name;
                             const oldUrl = this.currentUrl;
@@ -29267,6 +29806,7 @@
                                     groupSource.vod_play_url = detail.vod_play_url;
                                     groupSource._cachedDetail = detail;
                                     groupSource.vod_id = vodId;  // 保存 vod_id
+                                    groupSource._epOld = false;
                                 }
                             }
                         } else {
@@ -29315,9 +29855,29 @@
                             });
                         }
                     };
+                    // 选集串里要播的那一路有几集(同 _favEpCountOf 的口径)
+                    const epN = pu => {
+                        let s = String(pu || '');
+                        if (s.includes('$$$')) { const sets = s.split('$$$'); s = sets.find(x => x.toLowerCase().includes('m3u8')) || sets[0]; }
+                        return s ? s.split('#').filter(x => x.trim()).length : 0;
+                    };
                     const merge = () => {
                         if (!alive()) { close(); return; }
                         const have = g.sources.slice(), siteHas = new Set(have.map(s => s.site_key));
+                        // 已有的线路这次也搜到了(同站同编号 = 同一条):集数更多 → 换上新的选集串 —— 「继续观看」恢复的是当时的快照,新出的集没有
+                        //   (线路上的「更新到哪」会看错、换线也找不到新集);搜到的没它多(搜索缓存比快照旧)就不动。比过了就不算旧快照(_epOld,见 epFresh)。
+                        //   在播的那条也换,但还算旧快照:选集列表不跟着变,等「刷新集数」把选集列表也换了才算(不然它会先被标成落后)
+                        const cs0 = this.currentSource;
+                        have.forEach(e => {
+                            const it = acc.find(x => x.site_key === e.site_key && String(x.vod_id) === String(e.vod_id) && x.vod_play_url);
+                            if (!it) return;
+                            if (epN(it.vod_play_url) > epN((e._cachedDetail && e._cachedDetail.vod_play_url) || e.vod_play_url)) {
+                                e.vod_play_url = it.vod_play_url;
+                                if (e._cachedDetail && e._cachedDetail.vod_play_url) e._cachedDetail = Object.assign({}, e._cachedDetail, { vod_play_url: it.vod_play_url });
+                                if (it.vod_remarks) e.vod_remarks = it.vod_remarks;
+                            }
+                            if (e._epOld && e !== cs0) e._epOld = false;
+                        });
                         // 现有线路排前面:同站 / 同片源去重时留卡上原来那条
                         const pool = have.concat(acc);
                         const works = splitSameNameWorks(DgTitle.pick(pool, name, it => have.includes(it)));
@@ -29636,6 +30196,19 @@
                     if (names.some(n => this._epMatchKey(n) === want)) return true;
                     if (core && names.some(n => this._epMatchKey(n).split('|')[0] === core)) return true;
                     return false;
+                },
+                // 线路要播的那一路的集名(地址来源同 _sourceHasEpisode,集名规则同 parseEpisodes;空项不要)。给「更新到哪」用(epFresh)
+                _srcEpNames(s) {
+                    const pu = (s && s._cachedDetail && s._cachedDetail.vod_play_url) || (s && s.vod_play_url) || '';
+                    if (!pu) return [];
+                    let seg = pu;
+                    if (pu.includes('$$$')) { const sets = pu.split('$$$'); seg = sets.find(x => x.toLowerCase().includes('m3u8')) || sets[0]; }
+                    return seg.split('#').filter(e => e.trim()).map(e => { const p = e.split('$'); return p.length > 1 ? p[0] : '正片'; });
+                },
+                // 🆕 线路上那个「最新 / 到12-18上 / 没有正片」小标(见 epFresh);没有就 null
+                srcFresh(s) {
+                    const f = this.epFresh;
+                    return (f && f.ui.get(s)) || null;
                 },
                 // 解析剧集列表，尝试匹配指定集数
                 parseEpisodes(urlStr, targetEpName) {
@@ -29960,6 +30533,8 @@
                         this._introSkipped = false;
                         this._bumpSkipped = false;
                         this._outroSkipped = false;
+                        this._outroCd = null;    // 换集:片尾自动切下一集的倒数从头来
+                        this.introBtn.cd = null;
                         this._introArm = null;   // 换集:作废提前期的"预约跳过"
                         this._introChkLogged = false;   // 让 check() 对新集重新打印一次"可跳区间 vs 起播位置"诊断
                         this.introBtn.show = false; this._introRenderBtn();
@@ -30060,6 +30635,27 @@
                     if (isFinite(d) && d > 0) { const L = dgHlsListTotal(this._hlsNow()); if (L > 0) d = L; }
                     const c = this._cutValid(); return (c && isFinite(d) && d > 0) ? d + c.cuts.reduce((a, x) => a + x.dur, 0) : d;
                 },
+                // 📍 换线路 / 续看接着放的位置。插播是各线路自己加的,原时间轴只在【同一条线路】上有意义:「如意」10 分钟处有 20 秒插播,放到正片 14:40 时
+                //   原时间轴是 15:00,直接拿到没有插播的线路上放就多跳 20 秒(反过来,干净的线路换到如意会倒回 20 秒)。所以位置记三样:
+                //     t 原时间轴秒,c 正片时间(去掉前面已知的插播),s 是哪条线路。同一条线路按 t 放(这次没剪成也对得上),别的线路按 c 放;
+                //     没有 c 的旧记录照旧按 t。进度记忆({ time, date, c, s })、观看历史(progressMain)、卡顿 / 出错换线(_stallResume)都是这一套
+                _posNow(t) { return { t: this._cutToBase(t), c: this._playToMain(t), s: this._activeSite || (this.currentSource && this.currentSource.site_key) || '' }; },
+                _posOther(p) { return typeof p.c === 'number' && !!p.s && p.s !== (this._activeSite || (this.currentSource && this.currentSource.site_key) || ''); },
+                _posToPlay(p) { return this._posOther(p) ? dgHlsToPlay(this._hlsNow(), p.c) : this._cutToPlay(p.t); },
+                // 这个位置离结尾还有多少秒(d = video.duration)
+                _posLeft(p, d) { return this._posOther(p) ? (dgHlsListTotal(this._hlsNow()) || d) - p.c : this._cutBaseDur(d) - p.t; },
+                // 播放时间 → 正片时间。播放前剪掉的插播本来就不在清单里;边放边跳的还在清单里,按弹幕同一套(dmAdRuns)扣
+                _playToMain(t) {
+                    const list = dgHlsToList(this._hlsNow(), t);
+                    try {
+                        const a = window.adClipSkip, st = (a && a.enabled()) ? a._cur() : null;
+                        if (!st || st.live || st.multi || st.tok !== this._playToken || !(st.groups && st.groups.length > 1)) return list;
+                        const sig = dmAdSig(st);   // 认出来的插播没变就用上次算好的(卡顿看门狗每 0.5 秒问一次)
+                        let M = this._adRunsM;
+                        if (!M || M.st !== st || M.sig !== sig) M = this._adRunsM = { st, sig, runs: dmAdRuns(st, window.AdClipCore, a.OPT) };
+                        return dmStripAds(t, M.runs) + (list - t);
+                    } catch (e) { return list; }
+                },
                 _introChannel() {
                     try {
                         if (this._activeOffCached) return this.corsProxyUrl ? 'f' : 'r';   // 离线包是经代理(去广告)下载的
@@ -30090,7 +30686,7 @@
                     try {
                         if (!this.introBtn.show) return;
                         const to = this.introBtn.to, flag = this.introBtn.flag || '_introSkipped';
-                        this.introBtn.show = false; this._introRenderBtn();
+                        this.introBtn.show = false; this.introBtn.cd = null; this._outroCd = null; this._introRenderBtn();
                         // ⏳ 按钮提前 LEAD 秒亮出;提前期点击以前是"立刻跳到区间终点"——把区间前那几秒正片也一起跳掉了(用户反馈"多跳了几秒")。
                         //    现在提前期点击只"预约":到区间起点那一刻再跳(check() 里执行),一秒正片都不多切。
                         // ✂️ introBtn.start/to 在原时间轴上(见 skipManager.check):播放头换回原时间轴比,seek 时换成剪后时间
@@ -30122,12 +30718,33 @@
                             if (!el) {
                                 el = document.createElement('div');
                                 el.className = 'intro-skip-btn';
-                                el.addEventListener('click', (e) => { e.stopPropagation(); this.introSkipNow(); });
+                                // 倒数时右边的 × = 这一集不自动切(片尾照常放完,放完照常接下一集);点按钮其余地方 = 立刻跳
+                                el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target && e.target.closest && e.target.closest('.dg-cd-x')) this._outroCdCancel(); else this.introSkipNow(); });
                                 c.appendChild(el);
                             }
-                            const lb = this.introBtn.label || '跳过片头';
-                            el.innerHTML = dgPlayerSkin.svg(lb === '下一集' ? 'next' : 'skip') + '<span></span>'; el.lastChild.textContent = lb;
+                            const lb = this.introBtn.label || '跳过片头', cd = this.introBtn.cd;
+                            // 倒数每秒变好几次:同一个按钮只改数字和进度条,不重建(重建会让进度条的过渡动画每次从头来)
+                            const sig = lb + (cd != null ? '|cd' : '');
+                            if (el._dgSig !== sig) {
+                                el._dgSig = sig;
+                                el.classList.toggle('dg-cd', cd != null);
+                                el.innerHTML = dgPlayerSkin.svg(lb === '下一集' ? 'next' : 'skip') + '<span></span>' + (cd != null ? '<em class="dg-cd-n"></em><b class="dg-cd-x" role="button" aria-label="不自动播放下一集" title="不自动播放下一集">×</b>' : '');
+                                el.querySelector('span').textContent = lb;
+                            }
+                            if (cd != null) {
+                                const n = el.querySelector('.dg-cd-n');
+                                if (n) n.textContent = cd + 's';
+                                el.style.setProperty('--dg-cd', String(this.introBtn.cdp || 0));
+                            }
                         } else if (el) { el.remove(); }
+                    } catch (e) { }
+                },
+                // 片尾倒数时点 ×:这一集不自动切,按钮收起(片尾照常放;真放完了 ended 照常接下一集)
+                _outroCdCancel() {
+                    try {
+                        this._outroSkipped = true; this._outroCd = null; this._introArm = null;
+                        this.introBtn.show = false; this.introBtn.cd = null; this._introRenderBtn();
+                        if (typeof dp !== 'undefined' && dp && dp.notice) dp.notice('已取消自动播放下一集,片尾放完再接下一集');
                     } catch (e) { }
                 },
                 // 片尾按钮是否显示成「下一集」:有下一集且不是单集循环(循环/最后一集仍叫「跳过片尾」,行为不变)
@@ -30687,6 +31304,119 @@
                     setTimeout(() => { if (this.autoRetryMessage === msg) this.autoRetryMessage = ''; }, 4000);
                     this.switchSource(s);
                 },
+                // 🆕 点了选集里虚线框的新集(epExtras:当前线路还没有、别的线路有):按线路列表的顺序(= 出错换线的顺序)换到第一条有这一集、能用的线路。
+                //   这次打开放失败过的、年份对不上的番剧源跳过
+                playEpExtra(x) {
+                    if (!x || !x.at) return;
+                    const cs = this.currentSource;
+                    const s = (this.availableSources || []).find(s => s !== cs && x.at.has(s) && s._failNav !== _navSeq && !s._kzMismatch);
+                    if (!s) { this.showMiniToast('暂时没有能播这一集的线路'); return; }
+                    const name = x.at.get(s);
+                    console.log(`[新集] 「${cs ? cs.site_name : ''}」还没有《${name}》→ 换到「${s.site_name}」`);
+                    try { if (this._saveProgressOnUnload) this._saveProgressOnUnload(); } catch (e) { }
+                    this._manualPickNav = _navSeq;   // 用户点的:还没收尾的自动选线别再把它换掉
+                    this._deepLinkTargetEp = name;   // switchSource 按这个集名在新线路上定位(用一次就清)
+                    const msg = `这一集在「${s.site_name}」线路，正在换过去`;
+                    this.autoRetryMessage = msg;
+                    setTimeout(() => { if (this.autoRetryMessage === msg) this.autoRetryMessage = ''; }, 4000);
+                    this.switchSource(s);
+                },
+                // 🆕 从「我的收藏」/ 追剧日历点进来(openFavorite / calOpen 记下 _newestWant;10 分钟内打开同名的那部才算,用一次):
+                //   追更的人是来看新集的 → 这次打开要「有最新一集」的线路。自动选线时落后的 / 只有花絮的线路先不挑(_newestPool);
+                //   继续观看用的是当时的快照,打开时看不出谁落后 → 起播后每 0.8 秒看一眼(_newestCheck),在播那条落后就换一次
+                _newestBegin(g) {
+                    const w = this._newestWant;
+                    this._newestNav = null;
+                    if (!w || !g || !g.name || g._isLive || g._offlineCtx || Date.now() - w.at > 600000) return;
+                    if (w.name !== g.name && !DgTitle.same(w.name, g.name)) return;
+                    this._newestWant = null;
+                    const st = this._newestNav = { nav: _navSeq, t0: Date.now(), done: false };
+                    const tick = () => {
+                        if (this._newestNav !== st || st.done) return;
+                        if (st.nav !== _navSeq) { st.done = true; return; }
+                        try { this._newestCheck(); } catch (e) { st.done = true; }
+                        if (!st.done) setTimeout(tick, 800);
+                    };
+                    setTimeout(tick, 800);
+                },
+                _newestOn() { const w = this._newestNav; return !!(w && w.nav === _navSeq); },
+                // 要最新一集时各线路比一比(DgEpFresh.analyze;by 里 st = new / old / none,不在里面 = 不知道)。和线路上的小标(epFresh)看的线路不一样:
+                //   还在测的也算(提前起播时它们还没进线路列表);测出来不通的、这次放失败过的不算(不然没法播的那条会把能播的全比成落后);
+                //   旧快照(_epOld)还没比过的不算。线路和选集都没变就用上一次的结果(测速时每个回调都会问)
+                _newestR() {
+                    const w = this._newestNav, g = this.currentGroup;
+                    if (!w || w.nav !== _navSeq || !g || !Array.isArray(g.sources) || g._isLive || g._offlineCtx || this.previewLocked) return null;
+                    const pu = s => (s._cachedDetail && s._cachedDetail.vod_play_url) || s.vod_play_url || '';
+                    const list = g.sources.filter(s => s && !s._epOld && !s._kzMismatch && s._failNav !== _navSeq && !(typeof s.latency === 'number' && s.latency >= 9000));
+                    const same = w.list && w.list.length === list.length && list.every((s, i) => s === w.list[i] && w.lens[i] === pu(s).length);
+                    if (!same) {
+                        w.list = list;
+                        w.lens = list.map(s => pu(s).length);
+                        w.r = list.length < 2 ? null : DgEpFresh.analyze(list.map(s => ({ id: s, year: s.vod_year, names: this._srcEpNames(s) })), Date.now());
+                    }
+                    return w.r;
+                },
+                // 自动选线的候选(openDetail 里挑线路的各处都先过这里):
+                //   ① 要最新一集时(_newestOn)去掉落后的 / 只有花絮的线路;没比过的照旧留着(番剧源测完才有选集)
+                //   ② 深链指定了集(分享、收藏的更新提醒 ?play=&ep=)时去掉明知没有这一集的线路 —— 以前挑到没有的就「回退第一集」
+                //   确定合要求(有最新一集 / 有那一集)又能用(在测,或本机测得通)的线路一条都没有 → 原样返回,不挡能播的线路
+                _newestPool(srcs) {
+                    if (!srcs || !srcs.length) return srcs;
+                    try {
+                        const tgt = this._deepLinkTargetEp || '';
+                        const r = this._newestOn() ? this._newestR() : null;
+                        const lag = !!r && [...r.by.values()].some(x => x.st !== 'new');   // 都一样新:不用挑
+                        if (!tgt && !lag) return srcs;
+                        const st = s => { const x = lag && r.by.get(s); return x ? x.st : ''; };
+                        const has = new Map(), hasEp = s => { if (!tgt) return true; if (!has.has(s)) has.set(s, this._sourceHasEpisode(s, tgt)); return has.get(s); };
+                        const out = s => st(s) === 'old' || st(s) === 'none' || hasEp(s) === false;
+                        const good = s => (!lag || st(s) === 'new') && hasEp(s) === true;
+                        const can = s => s._failNav !== _navSeq && !s._kzMismatch && !(this.dgAnon && this.srcHdLocked(s)) &&
+                            (s.latency === '...' || this._srcReachClass(s) === 0 || this._srcReachClass(s) === 1);
+                        if (!srcs.some(out) || !srcs.some(s => good(s) && can(s))) return srcs;
+                        return srcs.filter(s => !out(s));
+                    } catch (e) { return srcs; }   // 这里出错也不能挡住选线
+                },
+                // 起播后复查(要最新一集时,见 _newestBegin):在播那条落后(old / none),有最新一集、也有正在放的这一集、本机测得通的线路 → 换过去接着这里放。
+                //   只在打开后 30 秒内、用户没手动换线路 / 没换集时换,只换一次。在播那条还没比过(旧快照等刷新集数)、补齐线路还在搜、
+                //   还在测速 / 选线 / 换线、有最新一集的线路还在测 → 这一轮先不动
+                _newestCheck() {
+                    const w = this._newestNav;
+                    if (!w || w.nav !== _navSeq || w.done) return;
+                    if (Date.now() - w.t0 > 30000 || this._manualPickNav === _navSeq || !this.showDetail) { w.done = true; return; }
+                    const cs = this.currentSource, url = this.currentUrl, g = this.currentGroup;
+                    const cur = (cs && url && g) ? (this.episodeList || []).find(e => e.url === url) : null;
+                    if (!cur) return;   // 还没放起来 / 正在换线路(选集列表清空了)
+                    // 第一次看到在放的是哪一集就记下:之后集不一样了 = 用户自己换了集 → 不替他换线路(自动换线路接着放同一集不算)
+                    const ek = this._epMatchKey(cur.name);
+                    if (w.ek === undefined) w.ek = ek;
+                    else if (w.ek !== ek) { w.done = true; return; }
+                    if (this.loadingDetail || this.isTestingSources || this.autoPicking || this.srcFilling || this.refreshingEpisodes || this.isAutoRetrying || this._proxyRetrying) return;
+                    const r = this._newestR();
+                    if (!r) return;
+                    // 「刷新线路」会换掉整个线路列表(在播的那条是旧对象):按同站同编号认
+                    const me = r.by.has(cs) ? cs : (g.sources || []).find(s => s.site_key === cs.site_key && String(s.vod_id) === String(cs.vod_id));
+                    const x = me && r.by.get(me);
+                    if (!x || x.st === 'new' || this._isCasting()) return;
+                    const epName = cur.name;
+                    const cands = (this.availableSources || []).filter(s => s !== cs && s !== me && s.site_key !== cs.site_key && (r.by.get(s) || {}).st === 'new' &&
+                        !s._kzMismatch && s._failNav !== _navSeq && (this._srcReachClass(s) === 0 || this._srcReachClass(s) === 1) &&
+                        !(this.dgAnon && this.srcHdLocked(s)) && this._sourceHasEpisode(s, epName) !== false);
+                    if (!cands.length) return;
+                    // 接着这里放(同卡顿换线:进度记忆按集名存,两条线路写法不同就对不上 → 记下确切位置,新线路起播时用一次)。
+                    //   这条还没放起来(进度记忆还没接上,currentTime 还是 0)就先等它放起来再换,最多等到打开后 12 秒
+                    const v = (typeof dp !== 'undefined' && dp) ? dp.video : null;
+                    if (v && !(v.currentTime > 1) && Date.now() - w.t0 < 12000) return;
+                    const next = this._autoPick(cands, 1) || cands[0];
+                    w.done = true;
+                    try { if (this._saveProgressOnUnload) this._saveProgressOnUnload(); } catch (e) { }
+                    this._stallResume = (v && v.currentTime > 1) ? Object.assign({ nav: _navSeq, ep: epName, one: (this.episodeList || []).length === 1 }, this._posNow(v.currentTime)) : null;
+                    const msg = x.st === 'old' ? `「${cs.site_name}」只更新到${x.label}，换到有${r.latest.label}的「${next.site_name}」` : `「${cs.site_name}」没有正片，换到「${next.site_name}」`;
+                    console.log('[最新一集] ' + msg);
+                    this.autoRetryMessage = msg;
+                    setTimeout(() => { if (this.autoRetryMessage === msg) this.autoRetryMessage = ''; }, 4000);
+                    this.switchSource(next);
+                },
                 _segPlaying() {
                     try { return this._activePlaySeq === _navSeq && !!(dp && dp.video && !dp.video.paused && dp.video.readyState >= 3 && dp.video.currentTime > 0.5); } catch (e) { return false; }
                 },
@@ -30903,19 +31633,30 @@
                     if (this._stallTimer) return;
                     this._stallTimer = setInterval(() => { try { this._stallTick(); } catch (e) { } }, DgStall.STALL.POLL);
                 },
+                // 这一次播放的标识(换集 / 换线 / 换剧都变)
+                _stallKey() { return _navSeq + '|' + ((this.currentSource && this.currentSource.site_key) || '') + '|' + this.currentUrl + '|' + (this._playToken || 0); },
+                // 正在放的这一集放到哪了(原时间轴秒),出错重试 / 换线时接着这里放:播放器现在的位置(刚拖过去还没放出来的也算),
+                //   已经归零了(重新装载过 / 换过地址)就用最后一次正常放到的。这次播放还没放起来过 → 0
+                _midPos() { const r = this._midRec(); return r ? r.t : 0; },
+                _midRec() {   // 同上,带正片时间和线路(换到别的线路要用,见 _posNow)
+                    const S = this._stallS, v = (typeof dp !== 'undefined' && dp) ? dp.video : null;
+                    if (!S || S.key !== this._stallKey() || !(S.posR && S.posR.t > 1)) return null;
+                    return (v && v.readyState >= 1 && v.currentTime > 1) ? this._posNow(v.currentTime) : S.posR;
+                },
                 _stallTick() {
                     const v = (typeof dp !== 'undefined' && dp) ? dp.video : null;
                     this._decSample(v);   // 📺 本机还在解码画面没有(_isCasting 用它认出卡住的投屏信号),每 0.5 秒采一次
                     const src = this.currentSource, g = this.currentGroup;
                     if (!v || !src || !this.currentUrl || this._liveActive || (g && (g._isLive || g._offlineCtx)) || this._activeOffCached || this._activePlaySeq !== _navSeq ||
                         this.isAutoRetrying || this._proxyRetrying || this.loadingDetail || this._isCasting()) return;   // 📦 本集放的是离线副本:换线也还是放它
-                    const key = _navSeq + '|' + src.site_key + '|' + this.currentUrl + '|' + (this._playToken || 0);
+                    const key = this._stallKey();
                     let S = this._stallS;
                     if (!S || S.key !== key) S = this._stallS = { key, st: DgStall.stallNew(), startedAt: 0, clk: DgStall.clockNew() };
                     // ⏱️ 原生通道时钟冻住(规则见 <dg-stall-core> clockStep):画面在走就不是卡顿 → 不让卡顿换线接手;冻满 8 秒换个新 <video> 接着放。
                     //   系统全屏 / 画中画里不重建(会把人踢出来),等回到页面里再救
-                    const pl = dp.plugins;
-                    if (!(pl && (pl.hls || pl.dash))) {
+                    const pl = dp.plugins, native = !(pl && (pl.hls || pl.dash));
+                    if (S.fix) { this._stuckFixTick(S, v); return; }   // 🔄 原位重新装载中:先等它走起来
+                    if (native) {
                         let fr = null;
                         try {
                             const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
@@ -30930,11 +31671,13 @@
                         }
                     }
                     if (!S.startedAt) { if (!v.paused && v.readyState >= 3) S.startedAt = Date.now(); return; }
+                    if (v.readyState >= 3 && !v.seeking && v.currentTime > 1) { S.pos = v.currentTime; S.posR = this._posNow(S.pos); }   // 最后一次正常放到的位置(播放器时间 / _posNow 那三样;重新装载时 currentTime 会归零)
                     const d = DgStall.stallStep(S.st, {
                         now: Date.now(), t: v.currentTime || 0, paused: v.paused, seeking: v.seeking, ended: v.ended, rate: v.playbackRate,
                         hidden: document.hidden, offline: navigator.onLine === false, ahead: DgStall.bufAhead(v), sinceStart: Date.now() - S.startedAt
                     });
                     if (d) this._stallSwitch(d);
+                    else if (native && S.st.cur) this._stuckCheck(S, v);
                 },
                 // hls.js 每拉完一片:前 3 片的实际速度记进视频测速(1 小时,下次选线不用另测);播起来后连续 3 片跟不上码率(只有一档画质)→ 不等卡就换
                 _stallFrag(h, d) {
@@ -30957,34 +31700,270 @@
                     const S = this._stallS, v = dp.video;
                     if (S && S.startedAt && v && !v.paused && !v.ended && !document.hidden && !(h.levels && h.levels.length > 1) && DgStall.fragSlow(fr)) this._stallSwitch('slowfrag');
                 },
-                _stallSwitch(why) {
+                //   why:'long' / 'often'(stallStep)、'slowfrag'(_stallFrag)、'dead'(_stuckCheck 查过这条此刻打不开)
+                //   🔎 换之前先问备用线此刻打不打得开(_firstAlive):它们的测速可能是一两个小时前的。2026-12-21 iPad:「如意」卡住后换到的备用线正好打不开,
+                //   剪清单的占位地址等不到交付(服务器记 404),黑了二十多秒才轮到下一条;一直打不开的话要一分钟以上,还会绕回刚卡住的那条
+                async _stallSwitch(why) {
                     const S = this._stallS, cur = this.currentSource;
-                    if (!S || !cur || this.loadingDetail || this.isAutoRetrying || this._proxyRetrying || this._isCasting()) return;
+                    if (!S || S.asking || !cur || this.loadingDetail || this.isAutoRetrying || this._proxyRetrying || this._isCasting()) return;
                     S.st = DgStall.stallNew();   // 判过一次就从头数:换不成也别每 0.5 秒再判
-                    const nav = _navSeq;
+                    const nav = _navSeq, tok = this._playToken;
                     const n = (this._stallSwNav && this._stallSwNav.nav === nav) ? this._stallSwNav.n : 0;
                     if (n >= DgStall.STALL.MAX_SW) return;
                     const epName = ((this.episodeList || []).find(e => e.url === this.currentUrl) || {}).name;
                     const ok = s => !!s && s !== cur && s.site_key !== cur.site_key && !this._isKzSource(s) && !s._kzMismatch &&
                         (s._testType === 'direct' || s._testType === 'proxy') && typeof s.latency === 'number' && s.latency < 9000 &&
                         !s._slow && s._failNav !== nav && this._sourceHasEpisode(s, epName) !== false;
-                    const cands = (this.availableSources || []).filter(ok);
+                    let cands = (this.availableSources || []).filter(ok);
                     if (!cands.length) { console.log(`[卡顿换线] ${cur.site_name} 卡(${why}),但没有别的能换的线路`); return; }
-                    const next = this._autoPick(cands, 1) || cands[0];
+                    if (this.dgAnon) { const un = cands.filter(s => !this.srcHdLocked(s)); if (un.length) cands = un; }   // 🔓 没登录:锁着的线路不问
+                    const v = (typeof dp !== 'undefined' && dp) ? dp.video : null;
+                    const t0 = v ? v.currentTime : 0, pos = t0 > 1 ? t0 : (S.pos || 0);   // 刚原位重装过、还没装载好:currentTime 是 0
+                    const order = [];   // 按自动选线的规则排好前 8 条
+                    while (cands.length && order.length < 8) { const x = this._autoPick(cands, 1) || cands[0]; order.push(x); cands = cands.filter(s => s !== x); }
+                    const same = () => this._stallS === S && nav === _navSeq && this._playToken === tok && this.currentSource === cur &&
+                        !this.loadingDetail && !this.isAutoRetrying && !this._proxyRetrying && !this._isCasting() && !(v && (v.paused || v.ended)) && !document.hidden;
+                    let r = null;
+                    S.asking = true;
+                    try { r = await this._firstAlive(order, epName, this._cutToBase(pos), same); } catch (e) { } finally { S.asking = false; }
+                    if (!r || !same()) return;   // 问的这一两秒里:换了集 / 线路、暂停了、切到后台
+                    if (why !== 'slowfrag' && v && v.readyState >= 3 && v.currentTime > t0 + 0.3) { console.log('[卡顿换线] 自己缓过来了,不换'); return; }
+                    // 有几条查不了(快照里没有选集地址)、又没有一条确认打不开的 → 照旧换第一条查不了的;问到的都打不开 → 多半是自己的网络断了,换谁都一样
+                    const next = r.src || (r.dead.length ? null : r.unk[0]) || null;
+                    if (!next) {
+                        console.log(`[卡顿换线] ${cur.site_name} 卡(${why}),问了 ${r.dead.length} 条备用线此刻都打不开 → 不换,原处等`);
+                        if (Date.now() - (this._stallNetAt || 0) > 30000) {
+                            this._stallNetAt = Date.now();
+                            const m1 = '别的线路也都连不上，可能是网络断了，先在原处等';
+                            this.autoRetryMessage = m1;
+                            setTimeout(() => { if (this.autoRetryMessage === m1) this.autoRetryMessage = ''; }, 5000);
+                        }
+                        return;
+                    }
                     this._stallSwNav = { nav, n: n + 1 };
+                    cur._stallNav = nav;   // 出错换线(_failoverNext)别又绕回刚卡住的这条
                     // 这条记成视频慢(1 小时):自动选线先不挑、同组排后
                     const h = (typeof dp !== 'undefined' && dp && dp.plugins) ? dp.plugins.hls : null;
                     const m = DgStall.fragMid(h && h._dgFrags), need = m ? m.need : 250;
-                    if (!this._isKzSource(cur)) { const r = { kbps: Math.min(m ? m.kbps : 0, need), need }; this._segSet(cur.site_key, r); this._segApply(cur, r); }
+                    if (!this._isKzSource(cur)) { const x = { kbps: Math.min(m ? m.kbps : 0, need), need }; this._segSet(cur.site_key, x); this._segApply(cur, x); }
                     try { if (this._saveProgressOnUnload) this._saveProgressOnUnload(); } catch (e) { }   // 历史 / 进度记忆照常更新
-                    // 换过去接着这里放:进度记忆开头 1 分钟不存、最后 2 分钟清掉(算看完),靠不住 → 记下确切位置(原时间轴),新线路起播时用一次(_stallResumeTake)
-                    const v = (typeof dp !== 'undefined' && dp) ? dp.video : null;
-                    this._stallResume = (v && v.currentTime > 1) ? { nav, ep: epName, one: (this.episodeList || []).length === 1, t: this._cutToBase(v.currentTime) } : null;
-                    const msg = `「${cur.site_name}」太卡了,换到「${next.site_name}」`;
+                    // 换过去接着这里放:进度记忆开头 1 分钟不存、最后 2 分钟清掉(算看完),靠不住 → 记下确切位置(_posNow),新线路起播时用一次(_stallResumeTake)
+                    const rec = (v && v.currentTime > 1) ? this._posNow(v.currentTime) : pos > 1 ? (S.posR || this._posNow(pos)) : null;
+                    this._stallResume = rec ? Object.assign({ nav, ep: epName, one: (this.episodeList || []).length === 1 }, rec) : null;
+                    const msg = why === 'dead' ? `「${cur.site_name}」此刻连不上,换到「${next.site_name}」` : `「${cur.site_name}」太卡了,换到「${next.site_name}」`;
                     console.log(`[卡顿换线] ${why}:${msg}`);
                     this.autoRetryMessage = msg;
                     setTimeout(() => { if (this.autoRetryMessage === msg) this.autoRetryMessage = ''; }, 4000);
+                    this._viaSet(next, r.via);
                     this.switchSource(next);
+                },
+                // 🔎 原生通道卡满 5 秒:用页面自己的请求看一眼在播这条此刻怎么样,再定原位重装 / 换线 / 照旧等(规则见 <dg-stall-core> stuckPlan)。
+                //   每次卡住只查一轮;打不开的到卡满 8 秒再确认一次(一片偶尔 5xx / 超时不算)。MP4 / 福盈官方流不查(地址不是普通清单)
+                _stuckCheck(S, v) {
+                    const K = DgStall.STUCK, cur = S.st.cur, kz = this._activeKz;
+                    if (Date.now() - cur < K.AT || S.asking || (S.chk && S.chk.cur === cur) || (kz && (kz.type !== 'hls' || kz.fy || kz.fy4k))) return;
+                    const c = S.chk = { cur }, pos = v.currentTime > 1 ? v.currentTime : (S.pos || 0);
+                    const live = () => this._stallS === S && S.chk === c && S.st.cur === cur && !S.fix && !S.asking;
+                    const ask = () => this._lineNow(this.currentSource, { url: this._activeFinalUrl, raw: this._activeAdFilterProxyUsed ? this._activeOriginalUrl : '', t: this._cutToBase(pos), speed: true });
+                    return (async () => {
+                        let r = await ask();
+                        const w = cur + K.DEAD - Date.now();
+                        if (live() && r && !r.ok && w > 0) {
+                            await new Promise(res => setTimeout(res, w));
+                            if (live()) r = await ask();
+                        }
+                        if (!live()) return;
+                        if (!(S.fixPos != null && Math.abs(pos - S.fixPos) < K.NEAR && Date.now() - S.fixAt < 60000)) S.tried = 0;   // 换了地方卡 / 过了一分钟:重新数
+                        const plan = DgStall.stuckPlan(r, S.tried);
+                        console.log(`[卡住] 原生播放器停在 ${Math.round(pos)} 秒,` + (!r ? '这条线路查不了' : r.ok ? `线路此刻是通的(${r.kbps ? r.kbps + 'KB/s,码率约 ' + r.need + 'KB/s' : '量不出速度'})` : '线路此刻打不开(' + r.why + ')') +
+                            (plan === 'reload' ? ' → 原位置重新装载' : plan === 'switch' ? ' → 找一条打得开的换过去' : ' → 再等等'));
+                        if (plan === 'reload') this._stuckReload(S, v, pos);
+                        else if (plan === 'switch') this._stallSwitch('dead');
+                    })().catch(() => { });
+                },
+                // 🔄 线路是好的、播放器自己卡住了 → 原位置重新装载(adCut.reloadInPlace:剪过插播的用同一个 id 重交清单),不换线
+                _stuckReload(S, v, pos) {
+                    if (!(window.adCut && window.adCut.reloadInPlace(v, pos))) return false;
+                    const eps = S.st.eps.concat(S.st.cur);   // 这次卡照样算一次:2 分钟里第 3 次还是会换线
+                    S.st = DgStall.stallNew(); S.st.eps = eps;
+                    S.tried = (S.tried || 0) + 1; S.fixPos = pos; S.fixAt = Date.now();
+                    S.fix = { at: S.fixAt, last: 0 };
+                    this._stuckN = (this._stuckN || 0) + 1;   // 反馈里带上(_fbSnapshot)
+                    try { dp.notice('画面卡住了，正在原位置重新连接', 2500); } catch (e) { }
+                    return true;
+                },
+                // 原位重装之后每 0.5 秒看一眼:又走起来了 = 好了;装载好了但停着(用户暂停 / 浏览器没让自动播)→ 不管;9 秒还没走起来 → 换线
+                _stuckFixTick(S, v) {
+                    const f = S.fix, now = Date.now(), t = v.currentTime || 0, adv = t - f.last;
+                    f.last = t;
+                    if (document.hidden) { f.at = now; return; }   // 在后台:回来再计
+                    if (adv > 0.1 && adv < 5 && v.readyState >= 3 && !v.seeking && !v.paused) {
+                        S.fix = null;
+                        console.log(`[卡住] 原位置接上了(${Math.round(t)} 秒)`);
+                    } else if (v.paused && v.readyState >= 2) S.fix = null;
+                    else if (now - f.at >= DgStall.STUCK.RELOAD) {
+                        S.fix = null;
+                        if (!v.paused) this._stallSwitch('long');
+                    }
+                },
+                // 🔎 一条线路【此刻】打不打得开这一集(卡住时查在播这条、换线前查备用线;打开剧时的测速可能是一两个小时前的):
+                //   清单走播放时同一条路(该套去广告代理的照样套)→ 主清单跟到子清单 → 播放位置那一片,收到第一块数据就算通。
+                //   时限:在播这条 3.5 秒;备用线 5 秒(多半是第一次经代理去拿,2026-12 实测好线路也要 3.5 秒);平时就慢的(测速的延迟)按三次往返放宽,
+                //   最多 7 秒 —— 别把好线路当成打不开。
+                //   o = { ep 集名 | url 直接给清单地址(在播这条)+ raw 没套代理的原地址, t 播放位置(原时间轴秒), speed 顺便量这一片的速度 }
+                //   → { ok, kbps, need, why, via };null = 查不了(快照里没有选集地址 / 不是 m3u8 / 清单跨域不给读)。分片跨域不给读的:有回应就算通,量不出速度
+                //   🛡️ 去广告代理自己不通 / 很慢(国内晚上常有)不等于线路打不开 —— play() 最后会退到备用代理 / 直连照样能放。所以代理那条路拿不到清单、
+                //   或 2.5 秒还没结论,就同时问后面几条路(_lineRoutes),哪条通都算通;via = 绕开平时那条路才通的(换过去时照它走,见 _viaSet)。
+                //   2026-12-21 上线当天的漏洞:只问代理那条路,代理一不通就把所有备用线都当成打不开,卡住了也不换
+                async _lineNow(s, o) {
+                    const routes = this._lineRoutes(s, o.url ? o.raw : this._epUrlIn(s, o.ep), o.url);
+                    if (!routes.length) return null;
+                    const first = this._lineProbe(s, routes[0].u, o);
+                    if (routes.length === 1) return first;
+                    const wait = {}, r = await Promise.race([first, new Promise(res => setTimeout(() => res(wait), 2500))]);
+                    if (r !== wait && !(r && r.list)) return r;   // 通了 / 查不了 / 清单拿得到、视频打不开(换条路拿清单也一样)
+                    const rest = routes.slice(1).map(x => this._lineProbe(s, x.u, o).then(q => (q && q.ok) ? Object.assign(q, { via: x }) : q));
+                    const { i, all } = await this._pickOk([first, ...rest], 800);
+                    if (i >= 0) return all[i];
+                    return all.includes(null) ? null : (all.find(q => q && !q.list) || all[all.length - 1]);   // 有一条路查不了 → 不能断定打不开
+                },
+                // 换到这条线路后能把它放出来的几条路,按 play() 的先后:平时那条(_lineUrl)→ 备用去广告代理 → 直连(本机直连测通过的)。没套代理的只有一条
+                _lineRoutes(s, raw, url) {
+                    const u = url || this._lineUrl(s, raw);
+                    if (!u) return [];
+                    const out = [{ u }];
+                    if (!raw || u === raw || this.dgAnon) return out;
+                    (this.corsProxyUrls || []).forEach(p => { const x = p ? p + '/?url=' + encodeURIComponent(raw) : ''; if (x && x !== u) out.push({ u: x, proxy: p }); });
+                    if (s && s._testType === 'direct') out.push({ u: raw, direct: true });
+                    return out;
+                },
+                // 换过去的线路是绕开平时那条路才通的 → 直接照那条路放,别等 play() 自己分诊(要多黑十几秒):
+                //   备用代理 → 本会话就用它(同分诊);直连 → 只管接下来这一次起播(_directOnce,play() 里用一次就清)
+                _viaSet(s, via) {
+                    this._directOnce = null;
+                    if (!via) return;
+                    if (via.proxy) { this.corsProxyUrl = via.proxy; if (s._useProxy) s._proxyUrl = via.proxy; }
+                    else if (via.direct) this._directOnce = { nav: _navSeq, site: s.site_key, at: Date.now() };
+                },
+                // 一组同时在跑的检查里挑第一个「通」的:排前面的先通就用它;排后面的先通,再等前面的 ms 毫秒。→ { i, all },i = -1 都不通
+                _pickOk(ps, ms) {
+                    return new Promise(resolve => {
+                        const all = new Array(ps.length).fill(undefined);   // undefined = 还没回来
+                        let left = ps.length, timer = 0;
+                        const best = () => all.findIndex(r => !!(r && r.ok));
+                        const done = () => { clearTimeout(timer); resolve({ i: best(), all }); };
+                        ps.forEach((p, k) => p.catch(() => null).then(r => {
+                            all[k] = r || null; left--;
+                            const b = best();
+                            if (!left || (b >= 0 && !all.slice(0, b).includes(undefined))) done();
+                            else if (b >= 0 && !timer) timer = setTimeout(done, ms);
+                        }));
+                    });
+                },
+                // 一条路:→ 同 _lineNow,另带 list = 清单这一步就没过(可能只是这条路不通)
+                async _lineProbe(s, u, o) {
+                    const mixed = x => location.protocol === 'https:' && /^http:/i.test(x);   // https 页面上页面自己发不了 http 请求,系统播放器却可能放得了
+                    if (!u || mixed(u) || !/m3u8/i.test(u)) return null;
+                    const lim = Math.min(7000, Math.max(o.url ? 3500 : 5000, 3 * ((s && +s.latency) || 0) + 1500));
+                    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), lim), opt = { cache: 'no-store', credentials: 'omit', signal: ctl.signal };
+                    let list = true;
+                    const bad = why => (list ? { ok: false, why, list } : { ok: false, why });
+                    // 跨域不给读(TypeError)和真连不上长得一样 → 再用 no-cors 问一次:有回应 = 只是不给读(返回 null),真连不上的这里照样抛
+                    const get = async (x) => {
+                        try { return await fetch(x, opt); }
+                        catch (e) { if (ctl.signal.aborted) throw e; await fetch(x, Object.assign({}, opt, { mode: 'no-cors' })); return null; }
+                    };
+                    try {
+                        let r = await get(u);
+                        if (!r) return null;
+                        if (!r.ok) return bad('清单 HTTP ' + r.status);
+                        let text = await r.text(), base = r.url || u;
+                        if (/#EXT-X-STREAM-INF/i.test(text)) {
+                            const sub = this._segTopVariant(text, base);
+                            if (!sub) return bad('空清单');
+                            if (mixed(sub)) return null;
+                            r = await get(sub);
+                            if (!r) return null;
+                            if (!r.ok) return bad('清单 HTTP ' + r.status);
+                            text = await r.text(); base = r.url || sub;
+                        }
+                        const seg = this._segAt(text, base, o.t || 0);
+                        if (!seg) return bad('空清单');
+                        list = false;
+                        if (mixed(seg.url)) return { ok: true };
+                        const t0 = performance.now(), x = await get(seg.url);
+                        if (!x) return { ok: true };
+                        if (!x.ok) return bad('分片 HTTP ' + x.status);
+                        if (!x.body || !x.body.getReader) return { ok: true };
+                        const total = seg.len || +(x.headers.get('content-length') || 0) || 0;
+                        const need = (total > 0 && seg.dur >= 1 && seg.dur <= 30) ? Math.max(1, Math.round(total / 1024 / seg.dur)) : 250;
+                        const rd = x.body.getReader();
+                        let n = 0, n1 = 0, t1 = 0, now = t0;
+                        try {
+                            for (;;) {
+                                const c = await rd.read();
+                                now = performance.now();
+                                if (c.done) break;
+                                n += c.value.byteLength;
+                                if (!t1) { t1 = now; n1 = n; }
+                                if (!o.speed || n >= 512 * 1024 || now - t1 >= 1500 || DgStall.segVerdict(n - n1, now - t1, need)) break;
+                            }
+                        } catch (e) { if (!n) throw e; now = performance.now(); }   // 收到过数据、后面断了 / 时间到:通是通的,按收到的算速度
+                        if (!n) return bad('空分片');
+                        // 首字节后的速度;一下子全到的(小片 / 很快)按从发请求算
+                        return { ok: true, need, kbps: Math.round((now - t1 >= 50 && n > n1) ? (n - n1) / 1024 / ((now - t1) / 1000) : n / 1024 / (Math.max(now - t0, 30) / 1000)) };
+                    } catch (e) { return bad(ctl.signal.aborted ? '超时没回应' : '连不上'); }
+                    finally { clearTimeout(timer); try { ctl.abort(); } catch (e) { } }
+                },
+                // 这几条(排好序的)里哪条此刻打得开这一集:前 4 条一起问,都不通再问后 4 条。排前面的先通就用它;排后面的先通,再等前面的 1 秒。
+                //   → { src, via, dead, unk }:src = 选中的(没有 = 问到的都打不开),via 见 _lineNow,dead = 打不开的,unk = 查不了的
+                async _firstAlive(list, epName, t, live) {
+                    const dead = [], unk = [];
+                    for (let i = 0; i < list.length; i += 4) {
+                        const grp = list.slice(i, i + 4);
+                        const r = await this._pickOk(grp.map(s => this._lineNow(s, { ep: epName, t }).catch(() => null).then(x => {
+                            if (!x) unk.push(s); else if (!x.ok) { dead.push(s); s._deadAt = Date.now(); }
+                            return x;
+                        })), 1000);
+                        if (r.i >= 0) return { src: grp[r.i], via: r.all[r.i].via || null, dead, unk };
+                        if (live && !live()) break;
+                    }
+                    return { src: null, via: null, dead, unk };
+                },
+                // 这条线路里这一集的地址(认集规则同 parseEpisodes);只有一集的(电影)就是那一集。没有选集数据 / 没有这一集 → ''
+                _epUrlIn(s, epName) {
+                    const pu = (s && s.vod_play_url) || (s && s._cachedDetail && s._cachedDetail.vod_play_url) || '';
+                    if (!pu) return '';
+                    let seg = pu;
+                    if (pu.includes('$$$')) { const sets = pu.split('$$$'); seg = sets.find(x => x.toLowerCase().includes('m3u8')) || sets[0]; }
+                    const eps = seg.split('#').filter(x => x.trim()).map(x => { const p = x.split('$'); return { name: p.length > 1 ? p[0] : '正片', url: p.length > 1 ? p[1] : p[0] }; });
+                    if (!eps.length) return '';
+                    if (!epName || eps.length === 1) return eps[0].url;
+                    const want = this._epMatchKey(epName), core = want.split('|')[0];
+                    const hit = eps.find(e => e.name === epName) || eps.find(e => this._epMatchKey(e.name) === want) || (core && eps.find(e => this._epMatchKey(e.name).split('|')[0] === core));
+                    return hit ? hit.url : '';
+                },
+                // 换到这条线路后真正拿去放的清单地址(和 play() 同一套:要代理的走它的代理;直连的套去广告代理,源站封代理的除外)
+                _lineUrl(s, url) {
+                    if (!url || !/^https?:/i.test(url)) return '';
+                    if (s._useProxy && s._proxyUrl) return `${s._proxyUrl}/?${this.dgAnon ? 'nofilter=1&' : ''}url=${encodeURIComponent(url)}`;
+                    if (!this.dgAnon && window.AdFilter && window.AdFilter.isEnabled() && url.includes('.m3u8') && this.corsProxyUrl && !this._adProxyBad(s.site_key)) return this.corsProxyUrl + '/?url=' + encodeURIComponent(url);
+                    return url;
+                },
+                // 媒体清单里盖住第 t 秒的那一片(t 超出总时长 → 最后一片);len 同 _segMid
+                _segAt(text, base, t) {
+                    let dur = -1, len = 0, at = 0, last = null;
+                    for (const row of String(text || '').split(String.fromCharCode(10))) {
+                        const x = row.trim();
+                        if (x.indexOf('#EXTINF:') === 0) dur = parseFloat(x.slice(8)) || 0;
+                        else if (/^#EXT-X-BYTERANGE:/i.test(x)) len = parseInt(x.slice(17), 10) || 0;
+                        else if (x && x[0] !== '#' && dur >= 0) {   // 前面没有 EXTINF 的不是分片(200 的错误页)
+                            try { last = { url: new URL(x, base).href, dur, len }; } catch (e) { }
+                            at += dur; dur = -1; len = 0;
+                            if (last && at > t) return last;
+                        }
+                    }
+                    return last;
                 },
                 // ⏱️ 原生通道时钟冻住(见 <dg-stall-core> clockStep):同一个 <video> 换几十集都好不了(iPhone 实测),换线也没用(线路没坏)
                 //   → 换一个新的 <video> 重新载入本集,接着估计的位置放(走 _stallResume,和卡顿换线同一条恢复路)。每集救一次、每个页面最多 3 次
@@ -31001,20 +31980,20 @@
                     const list = this.episodeList || [], ep = (list.find(e => e.url === url) || {}).name, dur = +v.duration;
                     let pos = clk.pos;
                     if (dur > 0 && isFinite(dur)) pos = Math.min(pos, dur - 10);
-                    this._stallResume = pos > 5 ? { nav: _navSeq, ep, one: list.length === 1, t: this._cutToBase(pos) } : null;
+                    this._stallResume = pos > 5 ? Object.assign({ nav: _navSeq, ep, one: list.length === 1 }, this._posNow(pos)) : null;
                     console.warn(`[原生时钟] 画面在走,currentTime 却一直是 ${(+clk.t || 0).toFixed(1)} 秒(${Math.round(clk.ms / 1000)} 秒里新解 ${clk.nf} 帧)→ 换一个新的 <video> 重新载入本集,接着 ${Math.round(pos)} 秒放`);
                     try { dp.notice('播放器的进度卡住了，正在重新载入本集', 3000); } catch (e) { }
                     this._stallS = null;
                     this._dpRebuildFresh();
                     this.play(url);
                 },
-                // 🐢 卡顿换线换过来的这次起播:换线前的确切位置(原时间轴),用一次就清;换了剧 / 不是同一集 → null(照常按进度记忆恢复)
+                // 🐢 卡顿换线换过来的这次起播:换线前的确切位置(_posNow 那三样,放之前过 _posToPlay),用一次就清;换了剧 / 不是同一集 → null(照常按进度记忆恢复)
                 _stallResumeTake(url) {
                     const r = this._stallResume; this._stallResume = null;
                     if (!r || r.nav !== _navSeq) return null;
                     const list = this.episodeList || [], ep = (list.find(e => e.url === url) || {}).name;
                     const same = (r.one && list.length === 1) || (!!ep && !!r.ep && (ep === r.ep || this._epMatchKey(ep) === this._epMatchKey(r.ep)));
-                    return same ? r.t : null;
+                    return same ? r : null;
                 },
                 // 🛡️ "该站的源站封了 Cloudflare 出口 IP"记账。只在【确诊源站封 CF】(worker 探测本集 m3u8 返回 403/404)
                 //    时才记 —— 绝不因 worker 自身 5xx/超时(临时故障)而记,否则 worker 一次抽风就把好站误关小黑屋、广告全回来。
@@ -31258,7 +32237,11 @@
                     //   worker 从公网拉本站这个端点(无需登录);本地开发(localhost/内网)worker 够不着,不套
                     const kzHls = !!(this._activeKz && this._activeKz.type === 'hls' && this._kzWorkerOk());
                     const isDirectM3U8 = ((url && url.includes('.m3u8')) || kzHls) && !(this.currentSource && this.currentSource._useProxy) && !this._liveActive && !_offCacheRec;
-                    if (window.AdFilter && window.AdFilter.isEnabled() && isDirectM3U8 && this.corsProxyUrl) {
+                    const once = this._directOnce; this._directOnce = null;   // 换线前刚问过:去广告代理此刻不通、这条直连是通的(_viaSet)→ 这一次直连,不记账
+                    const directNow = !!(once && once.nav === _navSeq && Date.now() - once.at < 30000 && this.currentSource && this.currentSource.site_key === once.site);
+                    if (directNow && isDirectM3U8) {
+                        console.log('[播放器] 🛡️ 去广告代理此刻不通、直连是通的 → 本集直连播放(下次照常走代理)');
+                    } else if (window.AdFilter && window.AdFilter.isEnabled() && isDirectM3U8 && this.corsProxyUrl) {
                         // 已确认"过滤代理过不了"的线路(源站封代理IP/URL签名绑IP,3天记账)不再反复试代理:
                         // 直连能看但没有过滤——想要无广告请换线路
                         if (this.currentSource && this._adProxyBad(this.currentSource.site_key)) {
@@ -31282,6 +32265,7 @@
                     this._activeAdFilterProxyUsed = adFilterProxyUsed;
                     this._activeFinalUrl = finalUrl;  // 📺 投屏(Chromecast)用：实际喂给播放器的 URL(去广告代理过、带 CORS，Chromecast 能拉)
                     this._activeOffCached = !!_offCacheRec;   // 📦 本集来自离线缓存(下载时经代理去过广告 → 时间轴属"过滤"通道,见 _introChannel)
+                    this._activeSite = (_offCacheRec && _offCacheRec.siteKey) || (this.currentSource && this.currentSource.site_key) || '';   // 📍 在播的是哪条线路的片子(见 _posNow);换线路等详情时 currentSource 已经换了、画面还是旧线路
 
                     const setupErrorHandling = () => {
                         // 统一错误处理函数（dp.error 和 video.error 都会触发）
@@ -31347,13 +32331,16 @@
                                 const failSite = this.currentSource && this.currentSource.site_key;
                                 const health = this._siteHealthGet ? (this._siteHealthGet(failSite) || {}) : {};
                                 const directOK = (this.currentSource && this.currentSource._testType === 'direct') || health._testType === 'direct';
+                                const back = this._midPos();   // 播到一半出的错:重试 / 回退都从这里接着放(以前从 0 秒重新开始)
                                 // 切到指定 URL 播放 + 3s 看门狗(仍起不来才切下一个源)。reason 仅日志用。
                                 const switchTo = (url, reason) => {
                                     console.log('[播放器] 🛡️ ' + reason + ':', (url || '').substring(0, 70));
                                     this._activeFinalUrl = url;   // 🧭 记录真实在播的 URL(通道可能已从过滤代理换成无过滤/直连):片头分析与投屏都要跟着它走
+                                    let backAt = 0;
                                     this._dpSwitchHls(url);
                                     const onMeta = () => {
                                         dp.video.removeEventListener('loadedmetadata', onMeta);
+                                        if (back > 1 && this._playToken === playToken && (dp.video.currentTime || 0) < 1) { try { dp.video.currentTime = backAt = this._cutToPlay(back); } catch (e) { } }
                                         const p = dp.play();
                                         if (p && typeof p.catch === 'function') p.catch(() => { });
                                         if (typeof window._syncPlayOverlays === 'function') window._syncPlayOverlays();
@@ -31374,7 +32361,10 @@
                                         if (window.adCut && window.adCut.busy()) { armFallbackWd(2000); return; }
                                         if (window.adCut && window.adCut.graceLeft() > 0) { armFallbackWd(Math.max(500, window.adCut.graceLeft())); return; }
                                         this._proxyRetrying = false;
-                                        if (dp && dp.video && dp.video.readyState < 3 && (dp.video.currentTime || 0) === 0) {
+                                        // 起不来 = 还停在 0(或接着放的那个位置)、没有数据;重试后放了几秒又报错的也算 —— 那个错误被上面的闸门吞掉了,
+                                        //   以前只看 currentTime 是不是 0,画面就永远停在错误状态,没人再管
+                                        const ct = (dp && dp.video && dp.video.currentTime) || 0;
+                                        if (dp && dp.video && (dp.video.error || (dp.video.readyState < 3 && (ct === 0 || (backAt && Math.abs(ct - backAt) < 0.5))))) {
                                             console.log('[播放器] 回退后仍未起播，自动切换下一个源');
                                             this.handlePlaybackError();
                                         }
@@ -31428,6 +32418,18 @@
                                     }
                                     if (this._activePlaySeq !== _navSeq || this._playToken !== playToken) return;
                                     if (source === 'emptyPlaylist' && cls === 'ok') cls = 'stripped';   // hls 亲眼看到 0 分片,探测却"正常"=worker 边缘节点不一致,一样按清空处理
+                                    if (cls === 'ok' && back > 1) {
+                                        // 播到一半出的错、清单却正常:再看一眼播放位置那一片。资源站维护 / CDN 挂了时清单常常照样拿得到(代理有缓存),
+                                        //   分片是 5xx / 没回应 → 重试也是白等 8 秒,直接换线(接着原位置)
+                                        const q = await this._lineNow(this.currentSource, { url: wrapped, t: back });
+                                        if (this._activePlaySeq !== _navSeq || this._playToken !== playToken) return;
+                                        if (q && !q.ok) {
+                                            console.log('[播放器] 🛡️ 清单正常,但视频此刻打不开(' + q.why + ')→ 换线路');
+                                            this._proxyRetrying = false;
+                                            this.handlePlaybackError({ force: true });
+                                            return;
+                                        }
+                                    }
                                     if (cls === 'ok') {
                                         console.log('[播放器] 🛡️ 过滤代理探测正常(worker+源站均通)，原错误疑似偶发，重试过滤播放');
                                         switchTo(wrapped, '重试广告过滤代理');
@@ -31760,6 +32762,7 @@
                         dmResync(dp, document);   // 🗨️ 绕过 dp.seek 的跳转、切后台回来:弹幕读指针对齐到当前时间
                         dmTime.install(dp);   // 🗨️ 弹幕时间映射(新实例的 options.time 是原始的,要重新挂)
                         try { dgDpClockUi(dp, document, /mobile/i.test(navigator.userAgent)); } catch (e) { }   // ⏱️ 进度条显示清单时间(移动端判断与 DPlayer 同一条)
+                        try { dgVolZero.install(dp); } catch (e) { console.warn('[播放器] 音量检查失败:', e && e.message); }   // 🔇 手机上记住的音量是 0 → 恢复
 
                         // ========== 🔧 设置菜单修复 ==========
                         setTimeout(() => {
@@ -31864,15 +32867,38 @@
                                             else if (cur.ed > 0 && time >= cur.ed - L && time < dur - 2 && !v._outroSkipped) reg = { start: cur.ed, to: 0, label: v._outroNextEp() ? '下一集' : '跳过片尾', flag: '_outroSkipped', kind: 'outro', ok: IntroCore.outroAuto(cur), notice: '已自动跳过片尾', in: time >= cur.ed };
                                             if (reg) {
                                                 // 自动跳过只信新算法的标记(闸门见 IntroCore.opAuto),旧标记和待确认的只亮按钮
-                                                if (v.introSkipAuto && reg.ok) {
+                                                // 片尾只在有下一集时自动切:最后一集 / 单集循环照旧只亮「跳过片尾」(切过去也没有下一集可放)
+                                                if (v.introSkipAuto && reg.ok && (reg.kind !== 'outro' || reg.label === '下一集')) {
                                                     // 提前期不亮按钮也不跳(马上就会自动接管,亮一下反而闪烁);到点自动跳
-                                                    if (!reg.in) { if (v.introBtn.show) { v.introBtn.show = false; v._introRenderBtn(); } return; }
+                                                    if (!reg.in) { v._outroCd = null; if (v.introBtn.show) { v.introBtn.show = false; v._introRenderBtn(); } return; }
+                                                    if (reg.kind === 'outro') {
+                                                        // ⏳ 片尾:到 ed 后「下一集」按钮倒数 OUTRO_CD 秒再切 —— ed 是片尾曲响起的地方,有的剧片尾曲压着正片最后一个镜头先响 5~8 秒,
+                                                        //    当场切会切掉这几秒正片(见 IntroCore.OUTRO_AUTO 注释)。按播放时间数:暂停就停;往回拖或往前拖 >3 秒 → 从拖到的地方重新数
+                                                        const cd = v._outroCd;
+                                                        if (!cd || time < cd.last - 0.5 || time > cd.last + 3) v._outroCd = { at: time, last: time };
+                                                        else cd.last = time;
+                                                        const gone = time - v._outroCd.at, left = IntroCore.OUTRO_CD - gone;
+                                                        if (left <= 0) {
+                                                            v[reg.flag] = true; v._outroCd = null;
+                                                            if (v.introBtn.show) { v.introBtn.show = false; v.introBtn.cd = null; v._introRenderBtn(); }
+                                                            if (dp.events) dp.events.trigger('ended', { dg: 'outro' });   // 走 ended:记 100% 进度 + 「即将播放下一集」+ 切集
+                                                            return;
+                                                        }
+                                                        // 「跳过按钮」关着:不亮倒数,到点照样切
+                                                        if (v.introSkipShow) {
+                                                            const n = Math.ceil(left), p = Math.min(1, Math.max(0, gone / IntroCore.OUTRO_CD)), b = v.introBtn;
+                                                            if (!b.show || b.kind !== 'outro' || b.cd !== n || Math.abs((b.cdp || 0) - p) >= 0.02) {
+                                                                b.label = reg.label; b.to = reg.to; b.flag = reg.flag; b.kind = reg.kind; b.start = reg.start; b.cd = n; b.cdp = p; b.show = true;
+                                                                v._introRenderBtn();
+                                                            }
+                                                        }
+                                                        return;
+                                                    }
                                                     v[reg.flag] = true; if (v.introBtn.show) { v.introBtn.show = false; v._introRenderBtn(); }
-                                                    if (reg.kind === 'outro') { dp.notice(reg.notice); if (dp.events) dp.events.trigger('ended', { dg: 'outro' }); }
-                                                    else { dp.seek(toPlay(reg.to)); dp.notice(reg.notice); }
+                                                    dp.seek(toPlay(reg.to)); dp.notice(reg.notice);
                                                     return;
                                                 }
-                                                if (v.introSkipShow && (!v.introBtn.show || v.introBtn.to !== reg.to || v.introBtn.kind !== reg.kind)) { v.introBtn.label = reg.label; v.introBtn.to = reg.to; v.introBtn.flag = reg.flag; v.introBtn.kind = reg.kind; v.introBtn.start = reg.start; v.introBtn.show = true; v._introRenderBtn(); }
+                                                if (v.introSkipShow && (!v.introBtn.show || v.introBtn.to !== reg.to || v.introBtn.kind !== reg.kind || v.introBtn.cd != null)) { v.introBtn.label = reg.label; v.introBtn.to = reg.to; v.introBtn.flag = reg.flag; v.introBtn.kind = reg.kind; v.introBtn.start = reg.start; v.introBtn.cd = null; v.introBtn.show = true; v._introRenderBtn(); }
                                             } else if (v.introBtn.show) {
                                                 v.introBtn.show = false; v._introRenderBtn();   // 出了可跳区间(拖过/看完) → 收起
                                             }
@@ -32161,7 +33187,7 @@
                                 //   与线路时间轴无关,A 线路学的片头曲在 B 线路滑动定位照样命中(marks 是时间坐标,绑死线路,借不了;包络能借)。
                                 //   借用语义:非本线路的包络必须实测定位命中才转正登记到本线路;失配自动丢弃回退冷启动——坏数据自灭不占坑。
                                 if (!window.afpOffline) window.afpOffline = {
-                                    _ac: null, _busy: false, _st: {}, _epDone: {}, _outroDone: {}, _mb: 0,
+                                    _ac: null, _busy: false, _st: {}, _epDone: {}, _outroDone: {}, _outroRetry: {}, _outroWait: {}, _mb: 0,
                                     EHZ: 10,                      // 包络采样率 10Hz(100ms)
                                     STAGES: [240, 480, 600],      // 渐进分析窗口(秒)
                                     TAIL_WIN: 240,                // 片尾只抓尾部4分钟,避免全片下载
@@ -32585,7 +33611,7 @@
                                         if (!j || j.v !== 2) return null;
                                         // 只认新算法的片头组件(dv);片尾算法没变,照常用(否则多出每集尾部 4 分钟重学)。贴片包络照常用,bdv 记它是不是新算法学的(没有的定位出来只亮按钮,见 _apply)。记录级 v 不动,老页面照样能读
                                         const dOk = !!j.d && j.dv === IntroCore.ENV_DV;
-                                        return { env: dOk ? this._dq(j.d) : null, sec: dOk ? j.sec || 0 : 0, maxStart: dOk ? j.maxStart || 0 : 0, dur: dOk ? j.dur || j.sec || 0 : 0, pid: (dOk && j.pid) || '', peps: (dOk && j.peps) || null, psite: (dOk && j.psite) || '', pk: (dOk && j.pk) || '', benv: j.bd ? this._dq(j.bd) : null, bdur: j.bdur || 0, bdv: j.bd && j.bdv === IntroCore.BUMP_V ? IntroCore.BUMP_V : 0, oenv: j.od ? this._dq(j.od) : null, odur: j.odur || 0 };
+                                        return { env: dOk ? this._dq(j.d) : null, sec: dOk ? j.sec || 0 : 0, maxStart: dOk ? j.maxStart || 0 : 0, dur: dOk ? j.dur || j.sec || 0 : 0, pid: (dOk && j.pid) || '', peps: (dOk && j.peps) || null, psite: (dOk && j.psite) || '', pk: (dOk && j.pk) || '', benv: j.bd ? this._dq(j.bd) : null, bdur: j.bdur || 0, bdv: j.bd && j.bdv === IntroCore.BUMP_V ? IntroCore.BUMP_V : 0, oenv: j.od ? this._dq(j.od) : null, odur: j.odur || 0, oend: j.od && j.oend > 0 ? j.oend : 0, oech: (j.od && j.oech) || '' };
                                     },
                                     // pair = { pid, peps, psite, pk }:学出这条片头包络的学习对 id、那两集、学习线路、集号体系,第三集确认只认它(见 _apply、IntroCore.pairWitness)
                                     _envSave(o, intro, sec, maxStart, dur, benv, bdur, outroEnv, outroDur, pair) {
@@ -32593,7 +33619,7 @@
                                             const rec = { v: 2 };   // v2:v1 可能学到片源头部贴片,作废重学
                                             if (intro && intro.length) { rec.dv = IntroCore.ENV_DV; rec.sec = sec; rec.maxStart = maxStart; rec.dur = dur; rec.d = this._q(intro); if (pair && pair.pid) { rec.pid = pair.pid; rec.peps = pair.peps; if (pair.psite) rec.psite = pair.psite; if (pair.pk) rec.pk = pair.pk; } }
                                             if (benv && benv.length) { rec.bd = this._q(benv); rec.bdur = bdur; if (pair && pair.bdv === IntroCore.BUMP_V) rec.bdv = IntroCore.BUMP_V; }
-                                            if (outroEnv && outroEnv.length) { rec.od = this._q(outroEnv); rec.odur = outroDur; }
+                                            if (outroEnv && outroEnv.length) { rec.od = this._q(outroEnv); rec.odur = outroDur; if (pair && pair.oend > 0) { rec.oend = pair.oend; rec.oech = pair.oech || ''; } }   // oend/oech 只存本机(服务器不收),换设备第一次照旧抓整段尾部
                                             if (!rec.d && !rec.od) return;
                                             this._envUpload(o, rec);   // ☁️ 学习成果顺手备份云端(先传后存:隐私模式 setItem 会抛,别把云备份陪葬)
                                             localStorage.setItem(this._envKey(o), JSON.stringify(rec));
@@ -32639,7 +33665,7 @@
                                         if (!base) return extra;
                                         if (!base.env && extra.env) { base.env = extra.env; base.sec = extra.sec; base.dur = extra.dur; base.maxStart = extra.maxStart; base.pid = extra.pid; base.peps = extra.peps; base.psite = extra.psite; base.pk = extra.pk; base.iB = extra.iB; base.from = extra.from; }
                                         if (!base.benv && extra.benv) { base.benv = extra.benv; base.bdur = extra.bdur; base.bdv = extra.bdv; base.bB = extra.bB; }
-                                        if (!base.oenv && extra.oenv) { base.oenv = extra.oenv; base.odur = extra.odur; base.oB = extra.oB; }
+                                        if (!base.oenv && extra.oenv) { base.oenv = extra.oenv; base.odur = extra.odur; base.oB = extra.oB; base.oend = extra.oend || 0; base.oech = extra.oech || ''; base.oendBad = 0; }
                                         return base;
                                     },
                                     // 内容归一 JSON(上传去重比对用;server 的 at 等额外字段不参与)
@@ -32686,6 +33712,14 @@
                                     _doneKey(o, ep) { return o.title + '|' + o.site + '|' + ep + (o.part ? '|' + o.part : ''); },
                                     _ex(o, x) { return Object.assign(o.part ? { part: o.part } : {}, x); },
                                     _isCurEp(o, ep) { return o.vue._introEpNum() === ep && o.vue._introEpPart() === (o.part || 0); },
+                                    // 正在放的位置已经过了片头可能在的地方(学习时见过的最晚片头起点 + 片头长;老记录没有起点按 600s 分析窗口算)
+                                    _pastIntro(saved) {
+                                        try {
+                                            const t = (typeof dp !== 'undefined' && dp && dp.video) ? dp.video.currentTime || 0 : 0;
+                                            const ms = saved && Number.isFinite(saved.maxStart) ? saved.maxStart : this.STAGES[this.STAGES.length - 1];
+                                            return t > ms + ((saved && (saved.dur || saved.sec)) || 0) + 30;
+                                        } catch (e) { return false; }
+                                    },
                                     // 这个学习对是不是已经被确认过(本线路有不待确认的新算法值带着它的 id)
                                     _pidConfirmed(V, pid) {
                                         const m = V._introMarks && V._introMarks.marks;
@@ -32776,21 +33810,49 @@
                                         } catch (e) { }
                                         V._introUpload(o.title, o.site, ep, null, null, null, ed, duration, this._ex(o, { emv: IntroCore.MARK_V }));
                                     },
-                                    async _detectOutro(o, F, saved) {
+                                    // 🎯 同一部剧的片尾离结尾多远,各集、各条线路几乎一样(新聊斋 7 条线路 11 集实测都在 146.8~146.9s;离开头就差得多,如意第 4 集比最大晚 21.6s):
+                                    //   先只抓那附近 70 秒,拿片尾开头 40s 去对,对上就不用抓整段尾部 4 分钟(最大资源 1080P 约 58MB → 约 17MB),换线路、下一集都快。
+                                    //   真实数据:对的位置相似度 0.74~0.96,错开 1~15 分钟的位置最高 0.43(40s 模板),门槛 0.7。
+                                    //   距离是学 / 定位片尾时记在包络里的(oend,按通道 oech 分:原始清单尾巴可能有没剪掉的贴片)。尾巴长短不一的(下集预告、没剪掉的贴片)对不上就退回抓整段,不会切错;
+                                    //   连着两次猜错就不再猜。→ { sess, hit }(hit 为 null = 没对上);null = 没有可用的距离
+                                    async _outroNear(F, saved, url) {
+                                        if (!(saved.oend > 0) || saved.oech !== F.channel || saved.oendBad >= 2) return null;
+                                        const sess = this._mkTailSess(url), r = await this._resolveMedia(sess.url, F);
+                                        sess.base = r.origBase; sess.text = r.text;
+                                        const total = this._playlistDuration(sess.text), M = 15, T = Math.min(40 * this.EHZ, saved.oenv.length), at = total - saved.oend;
+                                        if (!total || total < 300 || at <= 0) return null;
+                                        const from = Math.max(0, at - M), to = Math.min(total, at + T / this.EHZ + M);
+                                        sess.duration = total; sess.baseStart = from; sess.filled = to - from;
+                                        sess.env = new Float32Array(Math.ceil((to - from) * this.EHZ) + 80);
+                                        if (!(await this._fetchEnvRange(sess, F, from, to))) return null;
+                                        return { sess, hit: this._xcorrDetect(saved.oenv.slice(0, T), sess.env, sess.n, 0.7) };
+                                    },
+                                    // url:不给就是正在放的这集;预定位下一集时给下一集的地址(这时 o.ep 是下一集)
+                                    async _detectOutro(o, F, saved, url) {
                                         if (!saved || !saved.oenv || !saved.oenv.length) return false;
-                                        const sess = this._mkTailSess(o.vue.currentUrl);
-                                        const ok = await this._fetchTailEnv(sess, F);
-                                        if (!ok) return false;
-                                        const hit = this._xcorrDetect(saved.oenv, sess.env, sess.n);
+                                        const u = url || o.vue.currentUrl, near = await this._outroNear(F, saved, u);
+                                        let sess, hit;
+                                        if (near && near.hit) { sess = near.sess; hit = near.hit; }
+                                        else {
+                                            sess = this._mkTailSess(u);
+                                            if (near) { sess.base = near.sess.base; sess.text = near.sess.text; }   // 清单刚拉过
+                                            const ok = await this._fetchTailEnv(sess, F);
+                                            if (!ok) return false;
+                                            hit = this._xcorrDetect(saved.oenv, sess.env, sess.n);
+                                        }
                                         // 抓取成功后不管中没中都记"本集本会话已试过"(网络失败不记,允许重试)——中了自然有 ed 标记短路,
                                         // 没中就别在同一会话反复回到这集时一遍遍重抓 4 分钟尾部白烧流量
                                         this._outroDone[this._doneKey(o, o.ep)] = 1;
-                                        if (!hit) { console.log('[AFP离线] 定位: 第' + o.ep + '集尾部未找到已知片尾' + (saved.oB ? '(包络借自' + (saved.from || '其它线路') + ',可能版本不符)' : '')); return false; }
-                                        const ed = sess.baseStart + hit.at / this.EHZ;
+                                        const tag = url ? '预定位第' + o.ep + '集: ' : '定位: 第' + o.ep + '集';
+                                        if (!hit) { console.log('[AFP离线] ' + tag + '尾部未找到已知片尾' + (saved.oB ? '(包络借自' + (saved.from || '其它线路') + ',可能版本不符)' : '')); return false; }
+                                        const ed = sess.baseStart + hit.at / this.EHZ, dist = Math.round((sess.duration - ed) * 10) / 10;
+                                        if (near && !near.hit) saved.oendBad = (saved.oendBad || 0) + 1;   // 猜的地方没对上、整段尾部里却有:这部剧尾巴长短不一
+                                        const moved = !(saved.oend > 0) || saved.oech !== F.channel || Math.abs(dist - saved.oend) > 3;
+                                        if (moved && dist > 5 && dist < 900) { saved.oend = dist; saved.oech = F.channel; }
                                         this._applyOutro(o, o.ep, ed, sess.duration);
-                                        if (saved.oB) { saved.oB = 0; this._envPromote(o, saved); }   // 借用片尾实测命中:转正登记到本线路
+                                        if (saved.oB || moved) { saved.oB = 0; this._envPromote(o, saved); }   // 借用片尾实测命中:转正登记到本线路;离结尾的距离变了:一起存下来
                                         try { if (typeof dp !== 'undefined' && dp && this._isCurEp(o, o.ep)) dp.notice('✓ 已定位本集片尾', 2000); } catch (e) { }
-                                        console.log('[AFP离线] 定位: 第' + o.ep + '集片尾 @' + ed.toFixed(1) + 's (conf ' + hit.conf.toFixed(2) + ',会话流量 ' + this._mb.toFixed(0) + 'MB)');
+                                        console.log('[AFP离线] ' + tag + '片尾 @' + ed.toFixed(1) + 's (conf ' + hit.conf.toFixed(2) + (near && near.hit ? ',按离结尾 ' + saved.oend + 's 只抓附近' : '') + ',会话流量 ' + this._mb.toFixed(0) + 'MB)');
                                         return true;
                                     },
                                     async _learnOutro(o, F, curUrl, sib, st, saved) {
@@ -32809,7 +33871,9 @@
                                         const oenv = sA.env.slice(r.aStart, r.aStart + r.len);
                                         this._applyOutro(o, o.ep, edA, sA.duration);
                                         this._applyOutro(o, sib.ep, edB, sB.duration);
-                                        const next = Object.assign({}, saved || {}, { oenv, odur, oB: 0 });
+                                        // 两集片尾离结尾一样远(差 ≤3s)才记下距离,给下一集 / 别的线路先猜(见 _outroNear)
+                                        const dA = sA.duration - edA, dB = sB.duration - edB;
+                                        const next = Object.assign({}, saved || {}, { oenv, odur, oB: 0, oend: Math.abs(dA - dB) <= 3 ? Math.round(dA * 10) / 10 : 0, oech: F.channel, oendBad: 0 });
                                         // 落库过滤未验证的借用组件(iB/bB):借来还没实测命中的片头/贴片包络绝不能持久化成"本线路可信"——
                                         // 一旦落库,标记丢失,失配时就再也不会回退冷启动学习,这剧本线路的片头就永久卡死了
                                         this._envSave(o, next.iB ? null : next.env, next.sec, next.maxStart, next.dur, next.bB ? null : next.benv, next.bdur, oenv, odur, next);
@@ -32865,9 +33929,46 @@
                                         for (let i = 0; i < 30 && this._pre; i++) await new Promise(r => setTimeout(r, 500));
                                         return !this._pre;
                                     },
-                                    // ⏭️ 预定位下一集:本集的分析做完、播放稳着的时候,先用本线路已有的片头包络把【下一集】的片头位置算好,写进共享标记(也上报服务器)——
-                                    //   下一集一开播按钮就在(开着自动跳过就直接跳),片头在最开头的集不用再等二三十秒(本来要等播稳 10s + 抓开头一两分钟)。
-                                    //   只定位不学习:本线路没有可信包络(还没学过 / 借来还没验证)就不做;下一集已有新算法的值、墓碑、本会话算过都不做。
+                                    // ⏳ 本集片尾这次没找成(让路 / 网络断 / 没播稳 / 另一轮分析占着):等播放稳住、缓冲够了再只找片尾,每集最多 3 次。
+                                    //   以前一次没成这集就再也不找了 —— 中途换线路、网络差的时候整段片尾曲照常放(新聊斋第 4 集)。
+                                    //   换集换线路(_playToken 变了)、找过了(_outroDone)、有了片尾值、本线路学不出片尾、快放完了就不再试。
+                                    //   tok = 这次分析开始时的 _playToken(失败那一刻可能已经换了集,不能拿那时的)
+                                    async _outroLater(o, epK, tok) {
+                                        const V = o.vue, K = o.title + '|' + o.site, n = this._outroRetry[epK] || 0;
+                                        if (tok == null) tok = V._playToken;
+                                        if (this._outroWait[epK] || n >= 3) return;
+                                        const stale = () => {
+                                            if (V._playToken !== tok || this._outroDone[epK]) return true;
+                                            const st = this._st[K];
+                                            if (st && (st.noDecode || (st.outroTries >= 1 && !(st.intro && st.intro.oenv)))) return true;
+                                            try { const m = V._introMarkGet(o.ep, o.part); if (m && m.ed > 0) return true; } catch (e) { }
+                                            return false;
+                                        };
+                                        if (stale()) return;
+                                        this._outroRetry[epK] = n + 1; this._outroWait[epK] = 1;
+                                        try {
+                                            await new Promise(r => setTimeout(r, 20000));   // 刚失败马上重来多半还是失败,先缓一缓
+                                            let ok = false;
+                                            for (let i = 0; i < 600 && !stale(); i++) {
+                                                try {
+                                                    const v = (typeof dp !== 'undefined' && dp && dp.video) ? dp.video : null;
+                                                    if (v && isFinite(v.duration) && v.duration > 0 && v.currentTime > v.duration - 20) return;   // 已经放到最后,来不及了
+                                                    let ahead = 0;
+                                                    if (v) for (let bi = 0; bi < v.buffered.length; bi++) { if (v.currentTime >= v.buffered.start(bi) - 0.5 && v.currentTime <= v.buffered.end(bi) + 0.5) { ahead = v.buffered.end(bi) - v.currentTime; break; } }
+                                                    // 预定位下一集占着也行:本集的分析会叫停它
+                                                    if (v && !v.paused && v.readyState >= 3 && ahead >= 12 && (!this._busy || this._pre)) { ok = true; break; }
+                                                } catch (e) { }
+                                                await new Promise(r => setTimeout(r, 3000));
+                                            }
+                                            if (!ok || stale()) return;
+                                        } finally { delete this._outroWait[epK]; }
+                                        console.log('[AFP离线] 第' + o.ep + '集片尾上次没找成,再试一次(第 ' + (n + 1) + ' 次)');
+                                        await this.learnOrDetect(Object.assign({}, o, { outroOnly: true }));
+                                    },
+                                    // ⏭️ 预定位下一集:本集的分析做完、播放稳着的时候,先用本线路已有的包络把【下一集】的片头、片尾位置算好,写进共享标记(也上报服务器)——
+                                    //   下一集一开播按钮就在(开着自动跳过就直接跳),片头在最开头的集不用再等二三十秒(本来要等播稳 10s + 抓开头一两分钟);
+                                    //   片尾也已经有了,到点直接倒数切下一集。片头片尾各管各的:哪样已有值 / 墓碑 / 本会话算过就不做哪样。
+                                    //   只定位不学习:本线路没有可信包络(还没学过 / 借来还没验证)就不做。
                                     //   和本集分析共用 _busy、流量上限、省流量 / 蜂窝不跑、逐段让路;换集换源(play() 置 _abort)就停,停了下一集开播时照旧自己定位。
                                     //   o = { vue, title, site, ep, epList, token }(token = 排这次预定位时的 _playToken)
                                     async preNext(o) {
@@ -32883,10 +33984,13 @@
                                         const K = o.title + '|' + o.site, epK = this._doneKey(o2, me.ep);
                                         const st = this._st[K] || (this._st[K] = { phase: 'idle', tries: 0, intro: null, outroTries: 0, mb: 0 });   // 本集有标记没分析过:这里建
                                         if (st.mb == null) st.mb = 0;
-                                        if (st.phase === 'nointro' || st.phase === 'pending' || st.noDecode || this._epDone[epK]) return;
+                                        if (st.phase === 'pending' || st.noDecode) return;
                                         const why = (s) => console.log('[AFP离线] 预定位第' + me.ep + '集: ' + s);
-                                        const mark = V._introMarks && V._introMarks.key === K ? V._introMarkGet(me.ep, o2.part) : null;
-                                        if (!this._introNeed(o2, mark).intro) return;   // 下一集已有新算法的值 / 墓碑还有效
+                                        const markOf = () => V._introMarks && V._introMarks.key === K ? V._introMarkGet(me.ep, o2.part) : null;
+                                        // 下一集还缺什么:片头(没有新算法的值 / 墓碑过期、本会话没算过、本线路学得出)、片尾(没有值、本会话没找过)
+                                        const needI = () => this._introNeed(o2, markOf()).intro && !this._epDone[epK] && st.phase !== 'nointro';
+                                        const needO = () => { const m = markOf(); return !(m && m.ed > 0) && !this._outroDone[epK]; };
+                                        if (!needI() && !needO()) return;
                                         if (navigator.onLine === false) return;
                                         try { const c = navigator.connection; if (c && (c.saveData || /(^|\b)2g/.test(c.effectiveType || '') || c.type === 'cellular')) return; } catch (e) { }
                                         if (st.mb > 700 || this._mb > 2000) return;
@@ -32903,32 +34007,39 @@
                                             } catch (e) { }
                                             await new Promise(r => setTimeout(r, 3000));
                                         }
-                                        if (!ok || !same() || this._busy || this._epDone[epK] || st.phase === 'pending') return;
-                                        // 本线路可信的片头包络:本机的,或云端本线路的(每剧每会话查一次,几 KB);借来没验证的不用 —— 不为下一集冷启动学习
+                                        if (!ok || !same() || this._busy || st.phase === 'pending') return;
+                                        // 本线路可信的包络:本机的,或云端本线路的(每剧每会话查一次,几 KB);借来没验证的不用 —— 不为下一集冷启动学习
                                         let saved = st.intro || (st.intro = this._envTag(this._envLoadAny(o2)));
-                                        if ((!saved || !saved.env) && !st.envFetched) {
+                                        if ((!saved || (needI() && !saved.env) || (needO() && !saved.oenv)) && !st.envFetched) {
                                             st.envFetched = 1;
                                             try { const remote = this._envTag(await this._envFetchRemote(o2)); if (remote) saved = st.intro = this._envFill(saved, remote); } catch (e) { }
                                             if (!same() || this._busy) return;
                                         }
-                                        if (!saved || !saved.env || saved.iB) return;
+                                        const doI = needI() && !!saved && !!saved.env && !saved.iB;
+                                        const doO = needO() && !!saved && !!saved.oenv && saved.oenv.length > 0 && !saved.oB;
+                                        if (!doI && !doO) return;
                                         this._busy = true; this._pre = true;
                                         this._abort = false; this._token = o.token;
                                         const mbBefore = this._mb;
                                         try {
                                             if (V._liveActive || !V.currentSource || V.currentSource.site_key !== o.site) return;
                                             const F = this._mkFetch(V);
-                                            const L = await this._locateIn(F, saved, nx.url);
-                                            if (!same()) return;   // 算完已经换集:结论不写,下一集开播时自己定位
-                                            this._epDone[epK] = 1;
-                                            if (L.hit) {
-                                                this._envPromote(o2, saved);
-                                                this._apply(o2, me.ep, L.os, L.end + L.ext, false, L.bump, { pid: saved.pid, confirmed: IntroCore.pairWitness(saved, me, o.site) });
-                                                why('片头 @' + L.os.toFixed(1) + '→' + (L.end + L.ext).toFixed(1) + 's' + (L.bump ? ' + 开头贴片 @' + L.bump.bs + '→' + L.bump.be + 's' : '') + ',下一集开播按钮就在 (conf ' + L.hit.conf.toFixed(2) + ',会话流量 ' + this._mb.toFixed(0) + 'MB)');
-                                            } else {
-                                                why('前' + L.sess.filled + 's未找到已知片头');
-                                                if (this._decodeOk(L.sess)) this._tomb(o2, me.ep, 1);
+                                            if (doI) {
+                                                const L = await this._locateIn(F, saved, nx.url);
+                                                if (!same()) return;   // 算完已经换集:结论不写,下一集开播时自己定位
+                                                this._epDone[epK] = 1;
+                                                if (L.hit) {
+                                                    this._envPromote(o2, saved);
+                                                    this._apply(o2, me.ep, L.os, L.end + L.ext, false, L.bump, { pid: saved.pid, confirmed: IntroCore.pairWitness(saved, me, o.site) });
+                                                    why('片头 @' + L.os.toFixed(1) + '→' + (L.end + L.ext).toFixed(1) + 's' + (L.bump ? ' + 开头贴片 @' + L.bump.bs + '→' + L.bump.be + 's' : '') + ',下一集开播按钮就在 (conf ' + L.hit.conf.toFixed(2) + ',会话流量 ' + this._mb.toFixed(0) + 'MB)');
+                                                } else {
+                                                    why('前' + L.sess.filled + 's未找到已知片头');
+                                                    if (this._decodeOk(L.sess)) this._tomb(o2, me.ep, 1);
+                                                }
                                             }
+                                            // 🎬 下一集的片尾也先找好(只抓尾部 4 分钟):下一集一到片尾就倒数切集,不靠下一集开播后再抓 ——
+                                            //   开播时网络差、中途换线路,来不及找片尾就整段片尾曲照常放(新聊斋第 4 集)
+                                            if (doO && same()) await this._detectOutro(o2, F, saved, nx.url);
                                         } catch (e) {
                                             if (same()) why('没做完(' + (e && e.message) + '),下一集开播时再定位');
                                         } finally {
@@ -32956,11 +34067,12 @@
                                         if (st.mb == null) st.mb = 0;
                                         const mark = o.vue._introMarks && o.vue._introMarks.key === K ? o.vue._introMarkGet(o.ep, o.part) : null;
                                         const need = this._introNeed(o, mark);   // 旧算法的标记要重算;有值的 mv:2 标记不算;算不出来的集有墓碑(见 IntroCore.introNeed)
-                                        let needIntro = need.intro && !this._epDone[epK] && st.phase !== 'nointro';
+                                        // outroOnly = 片尾重试(_outroLater):只找片尾,片头这次不管
+                                        let needIntro = !o.outroOnly && need.intro && !this._epDone[epK] && st.phase !== 'nointro';
                                         let needOutro = !(mark && mark.ed > 0) && !this._outroDone[epK];
                                         if (st.noDecode) { console.log('[AFP离线] 第' + o.ep + '集不分析: 本机解不出这条线路的音频'); return; }   // 本机一段音频都解不出来:这次会话不再分析这条线路
                                         if (this._pre) await this._yieldPre();   // 上一集排的「预定位下一集」还在收尾:叫停,本集自己的分析优先
-                                        if (this._busy || st.phase === 'pending') { console.log('[AFP离线] 第' + o.ep + '集不分析: 另一轮分析还没结束'); return; }
+                                        if (this._busy || st.phase === 'pending') { console.log('[AFP离线] 第' + o.ep + '集不分析: 另一轮分析还没结束'); if (needOutro) this._outroLater(o, epK); return; }
                                         if (needIntro && st.phase === 'idle' && st.tries >= 2) needIntro = false;
                                         // 片尾【学习】每会话只试一次;已经有片尾包络(本会话刚学出来的)就只是定位,不受这条限制 —— 以前连定位也挡了,
                                         //   同一会话里冷启动学过以后,第 3 集起都没有片尾按钮(要刷新页面才有)。同一集不重复定位由 _outroDone 管
@@ -32987,9 +34099,10 @@
                                                 if (v && !v.paused && v.readyState >= 3 && (v.currentTime || 0) > 10) { stable = true; break; }
                                             } catch (e) { }
                                         }
-                                        if (!stable) { if (!this._unstableLogged) { this._unstableLogged = true; console.log('[AFP离线] 播放未稳定(卡顿/暂停/已切源),本次不分析——优先保证播放'); } return; }
+                                        if (!stable) { if (!this._unstableLogged) { this._unstableLogged = true; console.log('[AFP离线] 播放未稳定(卡顿/暂停/已切源),本次不分析——优先保证播放'); } if (needOutro) this._outroLater(o, epK, myToken); return; }
                                         if (this._pre) await this._yieldPre();
-                                        if (this._busy || st.phase === 'pending') { console.log('[AFP离线] 第' + o.ep + '集不分析: 另一轮分析还没结束'); return; }   // 等待期间可能已有别的分析开跑
+                                        if (this._busy || st.phase === 'pending') { console.log('[AFP离线] 第' + o.ep + '集不分析: 另一轮分析还没结束'); if (needOutro) this._outroLater(o, epK, myToken); return; }   // 等待期间可能已有别的分析开跑
+                                        const wantOutro = needOutro;
                                         this._busy = true; const back = st.phase; st.phase = 'pending';
                                         this._abort = false; this._token = myToken;
                                         const mbBefore = this._mb;
@@ -33012,6 +34125,23 @@
                                             let preSessA = null;   // 借用包络失配回退学习时,复用定位已抓的本集包络(不花二遍流量)
                                             if (saved) {
                                                 // —— 定位模式 ——
+                                                // 片尾:有包络就定位(借来的失配就地按本线路重学一次,有自己的 outroTries 预算);没包络、有邻集就学。
+                                                //   处理完(不管命中与否)就清 needOutro——否则 saved.env 缺失时会 fallthrough 到下面"学习模式"再触发一次 _learnOutro,
+                                                //   对刚用 _detectOutro 复用过的已知 oenv 做重复抓取+烧 outroTries+对同一集重复上报
+                                                const doOutro = async () => {
+                                                    if (saved.oenv) {
+                                                        const ok = await this._detectOutro(o, F, saved);
+                                                        if (!ok && saved.oB) {
+                                                            saved.oenv = null; saved.odur = 0; saved.oB = 0; saved.oend = 0;
+                                                            if (sib) { const l = await this._learnOutro(o, F, curUrl, sib, st, saved); if (l) saved = st.intro || saved; }
+                                                        }
+                                                        needOutro = false;
+                                                    }
+                                                    else if (sib) { const ok = await this._learnOutro(o, F, curUrl, sib, st, saved); saved = st.intro || saved; if (ok) needOutro = false; }
+                                                };
+                                                // ⏩ 已经过了片头(中途换线路、续看到后半集):先找片尾 —— 这时赶时间的是片尾,片头只是顺手给后来人。
+                                                //   以前先抓开头定位片头,网络差时还没轮到片尾这集就放完了(新聊斋第 4 集 34 分钟换到最大资源,片尾曲整段照放)
+                                                if (needOutro && saved.oenv && saved.oenv.length && this._pastIntro(saved)) await doOutro();
                                                 if (saved.env && needIntro) {
                                                     // 定位本集片头要赶在片头放完前出按钮:这段时间后台视频测速先让它(_urgent,最多 60 秒,见 vueApp._segBgSnap)
                                                     this._urgent = { at: performance.now(), until: 240 };
@@ -33039,20 +34169,7 @@
                                                         if (this._decodeOk(sess)) this._tomb(o, o.ep, 1);   // 记下来,后来人不再重抓;解码失败太多只算本会话没中(_epDone 在内存里)
                                                     }
                                                 } else if (saved.env) { done = true; st.phase = 'learned'; }
-                                                if (needOutro) {
-                                                    // 处理完(不管命中与否)就清 needOutro——否则 saved.env 缺失时会 fallthrough 到下面"学习模式"再触发一次 _learnOutro,
-                                                    // 对刚用 _detectOutro 复用过的已知 oenv 做重复抓取+烧 outroTries+对同一集重复上报
-                                                    if (saved.oenv) {
-                                                        const ok = await this._detectOutro(o, F, saved);
-                                                        if (!ok && saved.oB) {
-                                                            // 借用的片尾包络失配:丢弃,就地按本线路重学一次(有自己的 outroTries 预算)
-                                                            saved.oenv = null; saved.odur = 0; saved.oB = 0;
-                                                            if (sib) { const l = await this._learnOutro(o, F, curUrl, sib, st, saved); if (l) saved = st.intro || saved; }
-                                                        }
-                                                        needOutro = false;
-                                                    }
-                                                    else if (sib) { const ok = await this._learnOutro(o, F, curUrl, sib, st, saved); saved = st.intro || saved; if (ok) needOutro = false; }
-                                                }
+                                                if (needOutro) await doOutro();
                                                 if (saved.env || !needIntro) return;
                                             }
                                             // —— 学习模式 ——
@@ -33111,8 +34228,8 @@
                                             this._apply(o, sib.ep, os2, oe2, false, bumpB, { pid });      // 邻集:共享缓存 + 上报(修"下一集不出按钮")
                                             const benv = bp ? sA.env.slice(bp.aStart, bp.aStart + bp.len) : null;
                                             // 云端来的已验证片尾包络别丢:借用片头失配回退学习的场景里,片尾可能已实测命中转正,新记录要带着它
-                                            const keepO = saved && saved.oenv && !saved.oB ? { oenv: saved.oenv, odur: saved.odur } : { oenv: null, odur: 0 };
-                                            const learned = { env: headEnv, sec: headSec, dur, maxStart: Math.max(os1, os2), pid, peps, psite: o.site, pk, benv, bdur: bp ? bp.len / this.EHZ : 0, bdv: bp ? IntroCore.BUMP_V : 0, oenv: keepO.oenv, odur: keepO.odur };
+                                            const keepO = saved && saved.oenv && !saved.oB ? { oenv: saved.oenv, odur: saved.odur, oend: saved.oend || 0, oech: saved.oech || '' } : { oenv: null, odur: 0, oend: 0, oech: '' };
+                                            const learned = { env: headEnv, sec: headSec, dur, maxStart: Math.max(os1, os2), pid, peps, psite: o.site, pk, benv, bdur: bp ? bp.len / this.EHZ : 0, bdv: bp ? IntroCore.BUMP_V : 0, oenv: keepO.oenv, odur: keepO.odur, oend: keepO.oend, oech: keepO.oech };
                                             st.phase = 'learned'; done = true;
                                             this._epDone[epK] = 1; this._epDone[this._doneKey(o, sib.ep)] = 1;
                                             const outroLearned = needOutro ? await this._learnOutro(o, F, curUrl, sib, st, learned) : false;
@@ -33122,6 +34239,7 @@
                                         } catch (e) {
                                             if (e && /解不了/.test(e.message)) st.noDecode = 1;
                                             console.warn('[AFP离线] 失败(最多再自动试' + Math.max(0, 2 - st.tries) + '次),本次回退边看边学:', e && e.message);
+                                            if (wantOutro) this._outroLater(o, epK, myToken);   // 片尾还没找成(让路 / 网络断):本集放着的时候再试
                                         } finally {
                                             if (!done && st.phase === 'pending') st.phase = back === 'learned' ? 'learned' : 'idle';
                                             st.mb += this._mb - mbBefore;   // 本次调用消耗的流量记进本剧账,供上面单剧上限用
@@ -34106,7 +35224,7 @@
                                 if (_gmode === 'vol' && dp) {
                                     const v = Math.min(1, Math.max(0, _gstart + delta));
                                     try { dp.volume(v, true, true); } catch (err) { }
-                                    gShow('🔊 音量 ' + Math.round(v * 100) + '%');
+                                    gShow(v > 0.005 ? '🔊 音量 ' + Math.round(v * 100) + '%' : '🔇 音量 0%，往上滑恢复');
                                     _swipeConsumed = true;
                                 } else if (_gmode === 'bri' && dp && dp.video) {
                                     const b = Math.min(2, Math.max(0.2, _gstart + delta * 1.6));
@@ -34117,7 +35235,7 @@
                                 }
                             }, { passive: false });
                             container.addEventListener('touchend', () => {
-                                if (_gmode === 'vol') { try { dp.volume(dp.video.volume, false, true); } catch (err) { } gHide(); }  // 抬手时才落一次音量存储
+                                if (_gmode === 'vol') { try { dgVolZero.save(dp); } catch (err) { } gHide(); }  // 抬手时才落一次音量存储(0 不存,见 <dg-vol-zero>)
                                 else if (_gmode === 'bri') gHide();
                                 _gmode = null;
                             }, { passive: true });
@@ -34296,7 +35414,7 @@
                             if (progressRestored) return;
                             // 🐢 卡顿换线换过来的(换线时重建了播放器):接着换线前的确切位置,不看进度记忆的 1 分钟 / 结尾 2 分钟门槛
                             const _sr = this._stallResumeTake(this.currentUrl);
-                            if (_sr != null) { progressRestored = true; safeSeek(this._cutToPlay(_sr)); dp.notice('▶ 已接着原位置播放', 2000); return; }
+                            if (_sr != null) { progressRestored = true; safeSeek(this._posToPlay(_sr)); dp.notice('▶ 已接着原位置播放', 2000); return; }
 
                             try {
                                 const currentKey = getProgressKey();
@@ -34309,11 +35427,11 @@
 
                                 if (saved) {
                                     const savedData = JSON.parse(saved);
-                                    const savedTime = Number(savedData.time);   // 原时间轴(✂️ 剪过插播时 seek 前换成剪后时间)
+                                    const savedTime = Number(savedData.time);   // 存的那条线路的原时间轴
                                     const savedDate = new Date(savedData.date);
                                     const now = new Date();
                                     const daysDiff = (now - savedDate) / (1000 * 60 * 60 * 24);
-                                    const playTime = this._cutToPlay(savedTime);
+                                    const pos = { t: savedTime, c: savedData.c, s: savedData.s }, playTime = this._posToPlay(pos);   // 别的线路存的按正片时间放(见 _posNow)
 
                                     console.log('[进度记忆] 保存时间:', savedTime, '秒');
                                     console.log('[进度记忆] 保存日期:', savedData.date, `(${daysDiff.toFixed(1)}天前)`);
@@ -34321,7 +35439,7 @@
                                     // 只恢复30天内的进度，且进度在有效范围内
                                     const isTimeOK = daysDiff < 30;
                                     const isMinOK = savedTime > 60;  // 至少看过1分钟
-                                    const isMaxOK = dp.video.duration && savedTime < this._cutBaseDur(dp.video.duration) - 120;  // 距离结尾>2分钟(与保存同在原时间轴上比)
+                                    const isMaxOK = dp.video.duration && this._posLeft(pos, dp.video.duration) > 120;  // 距离结尾>2分钟
 
                                     console.log('[进度记忆] 检查: 30天内=' + isTimeOK + ', >1分钟=' + isMinOK + ', <结尾2分钟=' + isMaxOK);
 
@@ -34364,8 +35482,9 @@
                         // - 距离结尾 < 2分钟 视为完播，清除进度
                         const saveProgress = (currentTime) => {
                             if (this._liveActive) return;  // 📺 直播无进度：不写进度键、不进 VOD 历史(改记最近频道)
-                            // ✂️ 进度/历史一律存原时间轴(换线路、换设备、离线副本都对得上;播放前剪过插播时换算回去)
-                            currentTime = this._cutToBase(currentTime);
+                            // ✂️ 进度/历史存原时间轴(播放前剪过插播时换算回去),另记正片时间和线路:换到别的线路接着放按正片时间(见 _posNow)
+                            const pos = this._posNow(currentTime);
+                            currentTime = pos.t;
                             const d0 = dp.video?.duration;
                             const duration = (Number.isFinite(d0) && d0 > 0) ? this._cutBaseDur(d0) : 0;   // 时长未知时按 0(不能把"未知"换算成一个正数,那会误判完播清掉进度)
 
@@ -34398,14 +35517,15 @@
                             try {
                                 const data = {
                                     time: Math.floor(currentTime),
-                                    date: new Date().toISOString()
+                                    date: new Date().toISOString(),
+                                    c: Math.floor(pos.c), s: pos.s
                                 };
                                 localStorage.setItem(getProgressKey(), JSON.stringify(data));
 
 
                                 // 同时更新观看历史（只有进度 > 1分钟才更新，防止覆盖为0）
                                 if (movieName) {
-                                    this.addToWatchHistory(movieName, poster, episodeName, currentTime, duration, this.currentGroup);
+                                    this.addToWatchHistory(movieName, poster, episodeName, currentTime, duration, this.currentGroup, null, pos.c);
                                 }
                             } catch (e) {
                                 console.log('[进度记忆] 保存失败:', e);
@@ -34575,7 +35695,7 @@
                             // 🐢 卡顿换线换过来的:接着换线前的确切位置(进度记忆开头 1 分钟不存、最后 2 分钟清掉,靠不住)
                             const _sr = this._stallResumeTake(url);
                             if (_sr != null) {
-                                setTimeout(() => { if (this._playToken !== playToken) return; safeSeek(this._cutToPlay(_sr)); dp.notice('▶ 已接着原位置播放', 2000); }, 500);
+                                setTimeout(() => { if (this._playToken !== playToken) return; safeSeek(this._posToPlay(_sr)); dp.notice('▶ 已接着原位置播放', 2000); }, 500);
                                 return;
                             }
 
@@ -34588,23 +35708,23 @@
 
                                 if (saved) {
                                     const savedData = JSON.parse(saved);
-                                    const savedTime = Number(savedData.time);   // 原时间轴(✂️ 剪过插播时换成剪后时间再 seek)
+                                    const savedTime = Number(savedData.time);   // 存的那条线路的原时间轴
                                     const savedDate = new Date(savedData.date);
                                     const daysDiff = (new Date() - savedDate) / (1000 * 60 * 60 * 24);
-                                    const playTime = this._cutToPlay(savedTime);
+                                    const pos = { t: savedTime, c: savedData.c, s: savedData.s }, playTime = this._posToPlay(pos);   // 别的线路存的按正片时间放(见 _posNow)
 
                                     console.log('[进度记忆-切换] 保存时间:', savedTime, '天数:', daysDiff.toFixed(1));
 
                                     const isTimeOK = daysDiff < 7;
                                     const isMinOK = savedTime > 10;
-                                    const isMaxOK = dp.video.duration && savedTime < this._cutBaseDur(dp.video.duration) - 30;
+                                    const isMaxOK = dp.video.duration && this._posLeft(pos, dp.video.duration) > 30;
 
                                     console.log('[进度记忆-切换] 检查: 7天内=' + isTimeOK + ', >10秒=' + isMinOK + ', <结尾=' + isMaxOK);
 
                                     if (isTimeOK && isMinOK && isMaxOK) {
                                         setTimeout(() => {
                                             console.log('[进度记忆-切换] 执行 seek 到:', savedTime);
-                                            safeSeek(this._cutToPlay(savedTime));
+                                            safeSeek(this._posToPlay(pos));
                                             dp.notice(`▶ 已恢复上次观看位置`, 2000);
 
                                             setTimeout(() => {
@@ -35017,6 +36137,14 @@
                         }
                         this.autoRetryMessage = `正在检测 ${failingSource?.site_name} 线路...`;
                         console.log('[Auto-Failover] 收到错误事件，进入 1.5s 宽限期检测是否真的不可播');
+                        // 🔎 打开超过 3 分钟:当时的测速已经旧了 → 趁这 1.5 秒按顺序问前几条此刻打不打得开,有打得开的就换它(挑到打不开的,一条要白等十几秒);
+                        //   没问出来照旧用 nextSource
+                        let aliveSrc = null, aliveVia = null;
+                        if (performance.now() - (this._detailOpenAt || 0) > 180000) {
+                            const q = [];
+                            for (let left = allSources; q.length < 8;) { const x = this._failoverNext(left, failingSource, _curEpName); if (!x) break; q.push(x); left = left.filter(s => s !== x); }
+                            this._firstAlive(q, _curEpName, this._midPos()).then(r => { aliveSrc = r.src; aliveVia = r.via; }, () => { });
+                        }
 
                         setTimeout(() => {
                             this.isAutoRetrying = false;
@@ -35041,14 +36169,19 @@
 
                             // 确认不可播 → 标记并切换到下一个线路
                             this._offMarkBadCache();  // 当前播的若是离线缓存副本→本会话停用该集重定向(保住 failover)
-                            this.autoRetryMessage = `${failingSource?.site_name} 播放失败，正在尝试 ${nextSource.site_name}`;
+                            const to = (aliveSrc && aliveSrc._failNav !== mySeq) ? aliveSrc : nextSource;
+                            this.autoRetryMessage = `${failingSource?.site_name} 播放失败，正在尝试 ${to.site_name}`;
                             console.log(`[Auto-Failover] ${this.autoRetryMessage}`);
                             if (failingSource) {
                                 failingSource.latency = 9998;      // 标记为用户端不可用
                                 failingSource._failNav = mySeq;    // 🔁 本次导航已试过(绕圈扫描不再回到它)
                             }
-                            this._srcLenKeep(nextSource);
-                            this.switchSource(nextSource);
+                            // 接着原位置:进度记忆开头 1 分钟不存、最后 2 分钟清掉,各线路集名写法不同还对不上 → 同卡顿换线,记下确切位置给新线路用一次
+                            const at = this._midRec();
+                            if (at) this._stallResume = Object.assign({ nav: mySeq, ep: _curEpName, one: (this.episodeList || []).length === 1 }, at);
+                            this._viaSet(to, to === aliveSrc ? aliveVia : null);
+                            this._srcLenKeep(to);
+                            this.switchSource(to);
                             setTimeout(() => { this.autoRetryMessage = ''; }, 1500);
                         }, 1500);
                     } else {

@@ -6,7 +6,7 @@ https://github.com/user-attachments/assets/1a830e18-a358-4ad3-8b49-da554b206c3b
 
 # E视界
 
-影视聚合播放器：TMDb 提供资料，多个 Maccms 采集站提供播放源。Node.js + Express + Vue 3。
+影视聚合播放器：TMDb 或豆瓣提供首页榜单和资料，多个 Maccms 采集站提供播放源。Node.js + Express + Vue 3。
 
 最早从 [Minerchu/dongguaTV](https://github.com/Minerchu/dongguaTV)（冬瓜TV）起步，现已整体重写，主要增加：两级去广告、按广告情况分组的线路、跳过片头片尾、弹幕与评论、刷短剧、直播、离线缓存、多用户同步、站长后台、TV 模式与 Android App。
 
@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/1a830e18-a358-4ad3-8b49-da554b206c3b
 - 内置 4 个番剧源；关了搜索的采集站走本地片名索引
 
 **首页**
-- 趋势轮播、20 个榜单、继续观看、我的收藏、为你推荐、大家都在看
+- 趋势轮播、20 个榜单（TMDB 或豆瓣，后台一键切换）、继续观看、我的收藏、为你推荐、大家都在看
 - 追剧日历（一周更新表）、自选分类行、片单
 
 **短剧**
@@ -76,7 +76,9 @@ https://github.com/user-attachments/assets/1a830e18-a358-4ad3-8b49-da554b206c3b
 
 ### 1. 准备
 
-**TMDb API Key（必需）**
+**TMDb API Key（建议）**
+
+不填也能用：首页的轮播、榜单、海报和评分自动改用豆瓣，但没有分类浏览，追剧日历的「待播」和 AI 找片的核实也会差一些。
 
 注册 [TMDb](https://www.themoviedb.org/signup) → [API 设置](https://www.themoviedb.org/settings/api) 申请（类型选 Developer）→ 复制 **API Key (v3 auth)**。
 
@@ -110,8 +112,8 @@ https://github.com/user-attachments/assets/1a830e18-a358-4ad3-8b49-da554b206c3b
 镜像 `ednovas/dongguatv:latest`（或 `ghcr.io/ednovas/dongguatv:latest`），支持 amd64 / arm64 / armv7。
 
 ```bash
-# 先建好文件，否则 Docker 会把它们当目录挂载（报 EISDIR）
-touch cache.db && echo '{"sites":[]}' > db.json && mkdir -p cache/images
+# 先建好文件，否则 Docker 会把它们建成目录：db.json 是目录会报 EISDIR；cache.db 是目录也能用，库放在里面
+touch cache.db && echo '{"sites":[]}' > db.json && mkdir -p cache/images index
 
 docker run -d --name donggua-tv --restart unless-stopped -p 3000:3000 \
   -e TMDB_API_KEY="your_api_key" \
@@ -119,9 +121,11 @@ docker run -d --name donggua-tv --restart unless-stopped -p 3000:3000 \
   -e ACCESS_PASSWORD="main_pw,user1_pw,user2_pw" \
   -e ADMIN_TOKEN="a_long_random_string" \
   -e CORS_PROXY_URL="https://cors-proxy.your-name.workers.dev" \
+  -e TITLE_INDEX_DB=/app/index/title-index.db \
   -v $(pwd)/db.json:/app/db.json \
   -v $(pwd)/cache.db:/app/cache.db \
   -v $(pwd)/cache/images:/app/public/cache/images \
+  -v $(pwd)/index:/app/index \
   ednovas/dongguatv:latest
 ```
 
@@ -140,17 +144,20 @@ services:
       - ACCESS_PASSWORD=main_pw,user1_pw
       - ADMIN_TOKEN=a_long_random_string
       - CORS_PROXY_URL=https://cors-proxy.your-name.workers.dev
+      - TITLE_INDEX_DB=/app/index/title-index.db
     volumes:
       - ./db.json:/app/db.json
       - ./cache.db:/app/cache.db
       - ./cache/images:/app/public/cache/images
+      - ./index:/app/index
     restart: unless-stopped
 ```
 
 本地构建：`docker build -t donggua-tv .`。`.dockerignore` 不排除 `db.json`、`cache.db`，构建前请移走，免得打进镜像。
 </details>
 
-- **重建容器前先 `docker stop`**：SQLite 用 WAL 模式，最近的写入可能还在 `cache.db-wal` 里。
+- **重建容器前先 `docker stop`**：停的时候会把最近的写入收进 `cache.db`；`docker rm -f` 是强杀，来不及收。
+- **`index` 目录**放片名索引和又名库。以前的命令没有这个目录的，把 `TITLE_INDEX_DB` 和 `index` 那两行加上就行；不加也能用，只是每次重建容器都要重新收一遍（又名约 300 MB）。
 - **更新**：`docker pull ednovas/dongguatv:latest` → `docker stop donggua-tv && docker rm donggua-tv` → 重新创建。Compose：`docker compose pull && docker compose up -d`。
 
 #### 一键脚本
@@ -166,7 +173,7 @@ curl -fsSL https://raw.githubusercontent.com/ednovas/e-show/main/install.sh | ba
 ```bash
 git clone https://github.com/ednovas/e-show.git && cd e-show
 npm install                          # 无预编译包时需 build-essential python3
-cp .env.example .env && nano .env    # 至少填 TMDB_API_KEY
+cp .env.example .env && nano .env    # 建议填 TMDB_API_KEY
 node server.js                       # 或 pm2 start server.js --name donggua-tv
 ```
 
@@ -192,15 +199,15 @@ node server.js                       # 或 pm2 start server.js --name donggua-tv
 
 ### 3. 环境变量
 
-只有 `TMDB_API_KEY` 必填。布尔开关认 `1/true/yes/on`，填 `0/false` 等于没开。
+都可以不填，建议填 `TMDB_API_KEY`。布尔开关认 `1/true/yes/on`，填 `0/false` 等于没开。
 
 **基础**
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `TMDB_API_KEY` | — | **必填**，TMDb v3 Key |
+| `TMDB_API_KEY` | — | TMDb v3 Key，建议填。不填时首页用豆瓣（Vercel 上没有豆瓣，必须填） |
 | `PORT` | `3000` | 监听端口 |
-| `CACHE_TYPE` | `json` | `sqlite`（推荐）/ `json` / `memory` / `none`。SQLite 起不来时退回 `memory` |
+| `CACHE_TYPE` | `json` | `sqlite`（推荐）/ `json` / `memory` / `none`。SQLite 起不来时退回 `memory`，原因写在后台「概览」页 |
 | `ACCESS_PASSWORD` | — | 访问密码，逗号分隔多个：第 1 个是共用主密码（不同步），其余每个是独立用户 |
 | `ADMIN_TOKEN` | — | 站长令牌。设了才有 `/admin` 后台和求片 |
 | `SITE_URL` | 按请求推断 | 分享卡片、SEO、sitemap 用的站点地址 |
@@ -213,15 +220,18 @@ node server.js                       # 或 pm2 start server.js --name donggua-tv
 | `REMOTE_DB_URL` | — | 远程 db.json |
 | `SITES_JSON` | — | 仅 Vercel：站点配置（JSON 或 Base64），优先于 `REMOTE_DB_URL` |
 | `CORS_PROXY_URL` | — | Cloudflare Worker 代理，**去广告和直播都靠它**。逗号分隔多个，第一个为主 |
-| `TMDB_PROXY_URL` | — | TMDB 反代，大陆访客自动走 |
-| `SERVER_IN_CHINA` | — | `true` = 服务器自己的 TMDB 请求也走反代 |
+| `TMDB_PROXY_URL` | — | TMDB 反代，[一般不用配](#tmdb-反代)。配了大陆访客自动走 |
+| `SERVER_IN_CHINA` | — | `true` = 服务器自己的 TMDB 请求也先走反代（没配反代时没有作用） |
 | `TITLE_INDEX_DISABLE` | — | 关闭片名索引（见[搜索](#搜索与首页)） |
-| `TITLE_INDEX_DB` | `./title-index.db` | 片名索引位置，纯缓存 |
+| `TITLE_INDEX_DB` | `./title-index.db` | 片名索引和又名库的位置，纯缓存 |
+| `ALIAS_SITES` | 自动 | 从哪几个采集站收「又名」，填站点 key，逗号分隔。默认挑 3 个又名写得全的站 |
+| `TITLE_ALIAS_DISABLE` | — | 不收又名（搜别名就找不到片子了；能省下首次约 300 MB 的列表流量和几十 MB 内存） |
 
 **首页与短剧**
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
+| `HOME_SOURCE` | `tmdb` | 首页的轮播和榜单用谁的：`tmdb` / `douban`。后台「概览」页也能切，后台选的优先（见[首页](#搜索与首页)） |
 | `CALENDAR_DISABLE` | — | 关闭追剧日历 |
 | `CALENDAR_SITES` | 自动 | 追剧日历的数据源，填站点 key，逗号分隔 |
 | `SHORTS_DISABLE` | — | 关闭刷短剧和短剧分类 |
@@ -274,6 +284,9 @@ node server.js                       # 或 pm2 start server.js --name donggua-tv
 | `FAV_CHECK_DISABLE` | — | 关闭收藏的更新检查 |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | 自动生成 | 推送密钥。一般不填；换服务器想保留订阅时才填 |
 | `VAPID_SUBJECT` | `SITE_URL` | 推送联系方式，一般不填 |
+| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | — | 四个都填了才开：反馈和求片有回复时发邮件提醒。`MAIL_FROM` 是发件地址，要在发信服务那边验证过；信里「去网站查看」的链接用 `SITE_URL`，没填就不放链接 |
+| `SMTP_PORT` | `465` | 只支持一连上就加密的端口（465），不支持 587 |
+| `MAIL_FROM_NAME` | `E视界` | 发件人名字 |
 
 ---
 
@@ -296,7 +309,9 @@ node server.js                       # 或 pm2 start server.js --name donggua-tv
 
 ### TMDB 反代
 
-大陆访问不了 TMDB：部署 `cloudflare-tmdb-proxy.js` 为 Worker，配 `TMDB_PROXY_URL`；服务器在大陆再加 `SERVER_IN_CHINA=true`。
+**一般不用配。** 访客看到的 TMDB 数据和海报都由你的服务器转发，访客自己不用连 TMDB；服务器在大陆也能直连：`api.themoviedb.org` 被污染时，服务器自动改用 TMDB 的另一个官方域名 `api.tmdb.org`。
+
+海报（`image.tmdb.org`）在移动宽带上时通时不通。服务器是移动宽带、海报老是出不来，再配反代：部署 `cloudflare-tmdb-proxy.js` 为 Worker，绑一个自己的域名（`workers.dev` 大陆打不开），填到 `TMDB_PROXY_URL`；服务器在大陆再加 `SERVER_IN_CHINA=true`。反代不通时会自动退回直连。
 
 ### 弹幕服务 danmu_api
 
@@ -339,10 +354,12 @@ docker run -d --name danmu-api --restart unless-stopped -p 127.0.0.1:9321:9321 \
 - 自动生成关键词变体，英文名转中文名。
 - 同一部剧的各站线路合并成一张卡；同名不同作品拆成多张，标年份和集数。
 - **片名索引**：有的采集站关了关键词搜索。服务器每天检查一次，把这些站的片名表爬到本地，搜索时先查本地再取详情。后台「片库」页看进度。
+- **搜别名、打错字也找得到**：同一部剧各处叫法不一样，服务器把几个采集站自带的「又名」收进本地片库（首次约 1 小时，之后只收新片），搜别名时直接按采集站的叫法去搜；少个「的」、错一两个字的，按字和读音找最相近的片名一起搜，页面会说明按什么名字搜的。
 - **语音搜索**：录音交给 Whisper 转文字；没配 AI 时退回浏览器自带识别。
 - **AI 找片**：用一段描述、台词或截图找片。AI 给出候选，再到 TMDB 核实（编造的片名会被筛掉）。
 
 **首页**
+- **榜单用 TMDB 还是豆瓣**：后台「概览」页一键切换（要 SQLite），或在 `.env` 写 `HOME_SOURCE=douban`。换的是轮播、榜单、海报和评分；分类浏览、自选分类、为你推荐、追剧日历的「待播」仍靠 TMDB。豆瓣没有对外开放的接口，用的是它手机网页的数据，而且限速：由服务器每 6 小时慢慢拉一轮（一天 100 次左右）存起来给所有访客用，海报也由服务器转发；豆瓣不给拿时接着用上次的，超过 7 天都拿不到就先换回 TMDB（配了 key 的话）。第一次切过去要 4 分钟左右才全部拿齐，这期间先用总榜里挑出来的顶着。Vercel 不支持。
 - 板块可调顺序和开关；常用的分类筛选可以存成首页一行（自选分类）。
 - **追剧日历**：服务器每 30 分钟拉各大站的更新，按天、按分类整理成一周的更新表；今天以后的日子显示「待播」：每 6 小时从 TMDB 同步排期（需要 TMDB_API_KEY），TMDB 没有的按前两周的更新规律预计。需要 SQLite。
 - **杂志风**主题下，首页排成电子杂志（封面、专题、短评、播出表）。
@@ -449,7 +466,7 @@ DPlayer + hls.js（打过补丁，修正 Chrome 长时间播放后声音变低�
 - **共享**：学到的位置上报服务器，全站共用。
 - **确认**：两集学出来的值先只亮按钮；在第三集定位命中才算确认，确认后才自动跳。
 - **开头贴片**：每集开头相同的许可证、平台 logo 单独识别为「跳过开头」。
-- **片尾按钮**：有下一集叫「下一集」（立刻切），最后一集或循环时叫「跳过片尾」。片尾只亮按钮，不自动切。
+- **片尾按钮**：有下一集叫「下一集」（立刻切），最后一集或循环时叫「跳过片尾」。开了自动跳过：片尾开始后「下一集」按钮倒数 10 秒再自动切（片尾曲常压着正片最后几秒先响，倒数把这几秒留给正片；点 × 这一集不自动切）；最后一集、循环不自动切。
 - **流量**：每集约 10–20MB；省流量、2G、蜂窝网络下不分析；单剧上限 700MB，每次会话 2000MB。
 
 ### 离线缓存
@@ -555,7 +572,7 @@ DPlayer + hls.js（打过补丁，修正 Chrome 长时间播放后声音变低�
 
 - **同步内容**：观看历史（增量，只推变化的）、收藏、片单、弹幕设置、主题、封面大小、最近频道。需要 SQLite。
 - **扫码登录**：电视、盒子、App 登录页显示二维码，用已登录的手机扫码确认即可。二维码 5 分钟过期、只能用一次。
-- **求片**：配了 `ADMIN_TOKEN` 才有。每人最多 3 条待处理；站长回复链接或标记「需补充 / 无法提供」，用户在「我的求片」查看。
+- **求片**：配了 `ADMIN_TOKEN` 才有。每人最多 3 条待处理；站长回复链接或标记「需补充 / 无法提供」，用户在「我的求片」查看。提交时可以留邮箱（选填），有回复就发邮件；要先配 `SMTP_*`。
 - **封禁**：被封用户整站锁屏，同步、求片、评论一律拒绝。
 - 注意：密码只拦页面，搜索等接口本身不校验密码。
 
@@ -565,7 +582,7 @@ DPlayer + hls.js（打过补丁，修正 Chrome 长时间播放后声音变低�
 
 | 页面 | 内容 |
 |---|---|
-| 概览 | 用户数、活跃、观看时长、每日柱状图、热门剧、分享来源、待处理求片 |
+| 概览 | 首页榜单来源（TMDB / 豆瓣）、用户数、活跃、观看时长、每日柱状图、热门剧、分享来源、待处理求片 |
 | 用户 | 筛选、排序、搜索；每人看过的剧和逐集明细；封禁 / 解封 |
 | 求片 | 按状态分栏、「N 人想看」排序、回复模板、批量处理 |
 | 分享 | 每条分享的渠道、打开次数、来源 App、带来的登录 |
@@ -607,7 +624,7 @@ DPlayer + hls.js（打过补丁，修正 Chrome 长时间播放后声音变低�
 | 隐藏随机盲盒 | 关 | 首页不显示随机推荐 |
 | 过滤成人内容 | 开 | 盲盒只出 PG-13 / TV-14 及以下，隐藏成人直播 |
 | 跳过按钮 | 开 | 片头片尾处显示跳过按钮 |
-| 自动跳过片头/片尾 | 关 | 已确认的片头直接跳；片尾仍只亮按钮 |
+| 自动跳过片头/片尾 | 关 | 已确认的片头直接跳；片尾倒数 10 秒自动下一集 |
 | 封面/文字大小 | 标准 | 小 / 标准 / 大 / 特大，跨设备同步 |
 
 ---
@@ -647,8 +664,8 @@ App 有问题时，网页版和 PWA 兼容性最好；电视推荐当贝浏览�
 | `db.json` | 采集源配置 | 否 |
 | `cache.db`（+ `-wal` / `-shm`） | **所有用户数据**：历史、设置、收藏、片单、评论、推送、求片、统计、片头标记；以及各类缓存 | **否** |
 | `shorts-sites.json` | 只给短剧用的站（可选） | 否 |
-| `title-index.db`（+ `-wal` / `-shm`） | 片名索引 | 可以，会自动重爬 |
-| `public/cache/images/` | TMDB 图片缓存（上限 1GB） | 可以 |
+| `title-index.db`（+ `-wal` / `-shm`） | 片名索引和又名库 | 可以，会自动重爬 |
+| `public/cache/images/` | TMDB / 豆瓣图片缓存（上限 1GB） | 可以 |
 | `cache_*.json` | 仅 `CACHE_TYPE=json` 时的缓存与片头标记 | 可以，但会丢片头标记 |
 
 > ⚠️ `cache.db` 不只是缓存，删掉会丢掉所有用户数据。换服务器时整个带走。
@@ -696,7 +713,7 @@ cp /opt/dongguaTV/db.json /root/backup/
 
 - 弹幕：[danmu_api](https://github.com/huangxd-/danmu_api)
 - 番剧规则：[KazumiRules](https://github.com/Predidit/KazumiRules)（MIT，见 `lib/kazumi/rules/NOTICE`）
-- 数据：**TMDb** 与各 **Maccms** 接口
+- 数据：**TMDb**、**豆瓣**与各 **Maccms** 接口
 
 ## 免责声明
 

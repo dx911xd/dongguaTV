@@ -365,7 +365,10 @@ console.log('[8] openDetail 守卫静态检查');
     ok(/if \(\(hasAutoSelected \|\| this\._manualPickNav === _openSeq\) && this\.currentSource && this\.currentUrl\)/.test(od), '完成路径不打断正在播放的线路(自动选的或用户手选的)');
     ok((od.match(/if \(hasAutoSelected \|\| this\._manualPickNav === _openSeq\) return;/g) || []).length === 3, '提前起播 / 3s / 6.5s 三处都给用户手选让路');
     ok(/@click="pickSourceManual\(source\)" @keydown\.enter="pickSourceManual\(source\)"/.test(html), '线路按钮走 pickSourceManual(记下本次导航的手选)');
-    ok(/this\._autoPick\(this\.currentGroup\.sources, 3\)/.test(od) && /this\._autoPick\(this\.currentGroup\.sources, testing \? 1 : 2\)/.test(od) && /this\._autoPick\(this\.currentGroup\.sources, 2\)/.test(od),
+    // 候选先过 _newestPool(从收藏 / 追剧日历进来要最新一集、深链指定了集时去掉落后的 / 没有那一集的线路;不要求时原样返回)
+    ok(/this\._autoPick\(this\._newestPool\(this\.currentGroup\.sources\), 3\)/.test(od) &&
+        /const pool = this\._newestPool\(this\.currentGroup\.sources\);\s*\n\s*const testing = pool\.some\(s => s\.latency === '\.\.\.'\);\s*\n\s*const pick = this\._autoPick\(pool, testing \? 1 : 2\)/.test(od) &&
+        /this\._autoPick\(this\._newestPool\(this\.currentGroup\.sources\), 2\)/.test(od),
         '3s 定时器:还有线路在测时只选直连/代理(服务器档注定播不了)/ 6.5s 晚定时器 maxClass=2 / 完成路径 maxClass=3');
     // 测速缓存:命中项在进测速池之前一次性套用;服务器档可缓存;一部剧自己的失败不写死亡缓存
     ok(/const misses = \[\];/.test(od) && /await runWithConcurrency\(misses, 6, testWorker\);/.test(od), '缓存命中不进测速池(回访 0 等待)');
@@ -733,6 +736,22 @@ console.log('[11] 补齐线路 _srcFill(别的词顺带搜出来的卡 / 没搜�
         while (app.waits && app.waits.length) app.waits.shift()();
         await new Promise(r => setTimeout(r, 0));
         ok(app.tested.length === 7 && app.maxLive === 4, '一条测完补下一条,全部测完', app.tested);
+    }
+    {
+        // 继续观看的旧快照(_epOld):同站同编号这次也搜到了 → 集数更多就换上新的选集串;不比它多的不动。比过了都不再算旧快照(「更新到哪」才比它)
+        const app = mkApp([Object.assign(it('bfzy', 6544), { vod_play_url: eps('bfzy', 70), _epOld: true }), Object.assign(it('lzi', 6881), { _epOld: true }), Object.assign(it('ikun', 5), { _epOld: true }),
+            Object.assign(it('ffzy', 7), { vod_play_url: eps('ffzy', 70), _epOld: true })]);
+        const [b, l, k, c] = app.currentGroup.sources;
+        b._cachedDetail = { vod_play_url: eps('bfzy', 70), vod_content: '简介' };
+        app.currentSource = c;
+        app._srcFill('history');
+        const es = esList[esList.length - 1];
+        es.send([it('bfzy', 6544), Object.assign(it('lzi', 6881), { vod_play_url: eps('lzi', 60) }), it('ikun', 999), it('ffzy', 7)]);
+        ok(b.vod_play_url === eps('bfzy', 78) && b._cachedDetail.vod_play_url === eps('bfzy', 78) && b._cachedDetail.vod_content === '简介' && b._epOld === false, '搜到的同一条(站 + 编号)集数更多:换上新的选集串(详情缓存里的也换),不再算旧快照');
+        ok(l.vod_play_url === eps('lzi', 78) && l._epOld === false, '搜到的集数没它多(搜索缓存比快照旧):选集不动,也不再算旧快照');
+        ok(k._epOld === true && k.vod_play_url === eps('ikun', 78), '同站另一个编号(不是同一条):不算比过');
+        ok(c.vod_play_url === eps('ffzy', 78) && c._epOld === true, '在播的那条:选集串也换,但等「刷新集数」换了选集列表才不算旧快照');
+        ok(app.currentGroup.sources.length === 4 && app.currentGroup.sources[0] === b && app.tested.length === 0, '没有新线路:还是原来那几个对象,不重测');
     }
     {
         const od = extractMember('openDetail').body, ph = extractMember('playFromHistory').body;

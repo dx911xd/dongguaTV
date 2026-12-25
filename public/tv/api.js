@@ -736,7 +736,9 @@
     function tmdbCard(it, media) {
         var m = (it.media_type === 'movie' || it.media_type === 'tv') ? it.media_type : media;
         var d = str(it.release_date || it.first_air_date);
-        var title = str(it.title || it.name).trim(), mem = dbsMem[dbsKey({ title: title, year: d.slice(0, 4), media: m || 'tv' })];
+        var title = str(it.title || it.name).trim(), k = dbsKey({ title: title, year: d.slice(0, 4), media: m || 'tv' });
+        if (it.db_score > 0) dbsMem[k] = { s: it.db_score };   // 首页用豆瓣时条目自己带着分,不用再问
+        var mem = dbsMem[k];
         return {
             title: title, poster: api.img(it.poster_path), year: d.slice(0, 4),
             badge: mem && mem.s > 0 ? dbsBadge(mem.s) : it.vote_average > 0 ? (Math.round(it.vote_average * 10) / 10).toFixed(1) : '', note: '',
@@ -797,9 +799,11 @@
         return '/api/tmdb-proxy?path=' + enc(r.path) + '&page=1' + (r.params ? '&' + r.params : '') + sortParam + (nsfw ? '&include_adult=false' : '');
     }
     P.rowUrl = rowUrl;
+    // 首页的榜单用豆瓣的(站长后台 / HOME_SOURCE 切换,与网页版同一个开关)
+    function homeDb() { return cfg.home_source === 'douban'; }
     function tmdbRow(r) {
         var nsfw = api.nsfwOn(), media = r.path.indexOf('/movie') >= 0 ? 'movie' : 'tv';
-        return TV.http(rowUrl(r, nsfw), { timeout: 12000 }).then(function (d) {
+        return TV.http(homeDb() ? '/api/home/douban?row=' + r.id : rowUrl(r, nsfw), { timeout: 12000 }).then(function (d) {
             var items = [];
             TV.each((d && d.results) || [], function (it) { if (items.length < 20 && Cat.visible(it, nsfw)) items.push(tmdbCard(it, media)); });
             return items;
@@ -911,7 +915,7 @@
             if (words.length >= 4) return words;
             throw new Error('few');
         }).then(null, function () {
-            return TV.http(tmdbUrl('/trending/all/week', { page: 1 }), { timeout: 10000 }).then(function (d) {
+            return TV.http(homeDb() ? '/api/home/douban?row=tvRow' : tmdbUrl('/trending/all/week', { page: 1 }), { timeout: 10000 }).then(function (d) {
                 var seen = {}, out = [];
                 TV.each((d && d.results) || [], function (it) {
                     if (!Cat.visible(it, api.nsfwOn())) return;
@@ -1698,18 +1702,18 @@
     }
     var curSearch = null;
     // 搜线路:SSE 流式(先到的站先回调 onPartial,最多 600ms 一次),done 时 resolve;EventSource 没有 / 一开始就断 → 普通 GET。25s 兜底
-    //   opt.fix:用户自己搜的词 → 服务器片库里对不上时按最像的那部一起搜(打错字),opt.onFix({ from, to }) 告诉页面
+    //   opt.fix:名字对不上时服务器把又名是它的(how = alias)/ 相近的(similar)/ 打错字的片名一起搜,opt.onFix({ from, to, how, names }) 告诉页面;'alias' = 只要又名
     api.searchWorks = function (word, onPartial, opt) {
         opt = opt || {};
         word = str(word).trim();
         if (curSearch) curSearch.stop();
         if (!word) return Promise.resolve([]);
         return new Promise(function (resolve, reject) {
-            var raw = [], es = null, done = false, got = false, byKey = {}, lastP = 0, pT = 0, hardT = 0, fixTo = '';
+            var raw = [], es = null, done = false, got = false, byKey = {}, lastP = 0, pT = 0, hardT = 0, fixNames = [];
             var me = { stop: function () { finish(); } };
             curSearch = me;
             function works() {
-                var ws = mergeWorks(groupList(raw, [word, fixTo]), byKey);
+                var ws = mergeWorks(groupList(raw, [word].concat(fixNames)), byKey);
                 byKey = {};
                 TV.each(ws, function (w) { byKey[w.key] = w; });
                 return ws;
@@ -1744,14 +1748,20 @@
                 }, function (e) { finish(e); });
             }
             hardT = setTimeout(function () { finish(); }, opt.timeout || 25000);
-            var url = '/api/search?wd=' + enc(word) + '&stream=true' + (opt.original && opt.original !== word ? '&original=' + enc(opt.original) : '') + (opt.fix ? '&fix=1' : '') + tq();
+            var url = '/api/search?wd=' + enc(word) + '&stream=true' + (opt.original && opt.original !== word ? '&original=' + enc(opt.original) : '') + (opt.fix ? '&fix=' + (opt.fix === 'alias' ? 'alias' : '1') : '') + tq();
             if (!window.EventSource) { plain(); return; }
             try { es = new EventSource(url); } catch (e) { es = null; plain(); return; }
             es.onmessage = function (e) { try { add(JSON.parse(e.data)); } catch (x) { } };
             es.addEventListener('done', function () { finish(); });
             es.addEventListener('fix', function (e) {
                 if (done) return;
-                try { var f = JSON.parse(e.data); if (f && f.to) { fixTo = str(f.to); if (opt.onFix) opt.onFix({ from: str(f.from || word), to: fixTo }); } } catch (x) { }
+                try {
+                    var f = JSON.parse(e.data);
+                    if (f && f.to) {
+                        fixNames = (isArr(f.names) && f.names.length ? f.names : [f.to]).map(str);
+                        if (opt.onFix) opt.onFix({ from: str(f.from || word), to: str(f.to), how: str(f.how), names: fixNames });
+                    }
+                } catch (x) { }
             });
             es.onerror = function () {
                 if (done) return;
@@ -1799,19 +1809,35 @@
         return new Promise(function (resolve, reject) {
             var settled = false, tick = 0;
             function take(w) { if (settled) return; settled = true; clearInterval(tick); resolve(api.snapshotWork(w)); }
+            // 首页(TMDB)和资源站叫法不一样:服务器按又名找到了资源站那边的片名 → 片名就是它、年份也对得上的那部就是要找的
+            var aka = [];
+            function pickAka(ws) {
+                var y = parseInt(o.year, 10) || 0;
+                for (var i = 0; i < aka.length; i++) {
+                    var w = pickWork(ws, aka[i], { year: o.year, media: o.media }), wy = w ? parseInt(w.year, 10) || 0 : 0;
+                    if (w && DgTitle.same(w.title, aka[i]) && !(y && wy && Math.abs(wy - y) > 1)) return w;
+                }
+                return null;
+            }
+            function isIt(w) { return !!w && (normTitle(w.title) === normTitle(title) || !!(o.original && normTitle(w.title) === normTitle(o.original))); }
             function check(ws) {
                 if (settled) return;
                 var w = pickWork(ws || [], title, o);
-                if (!w || normTitle(w.title) !== normTitle(title) && !(o.original && normTitle(w.title) === normTitle(o.original))) return;
+                if (!isIt(w)) w = pickAka(ws || []);
+                if (!w) return;
                 early = w;
                 var t = now() - t0;
                 if ((w.lines.length >= 3 && t > 2500) || t > 5000) { take(w); api.cancelSearch(); }
             }
             var last = null;
             tick = setInterval(function () { if (last) check(last); }, 800);
-            api.searchWorks(title, function (ws) { last = ws; check(ws); }, { original: o.original }).then(function (ws) {
+            api.searchWorks(title, function (ws) { last = ws; check(ws); }, {
+                original: o.original, fix: 'alias',   // 只要又名:打错字 / 相近的可能是另一部,不能直接打开
+                onFix: function (f) { if (f.how === 'alias') aka = f.names; }
+            }).then(function (ws) {
                 if (settled) return;
                 var w = pickWork(ws, title, o);
+                if (!isIt(w)) w = pickAka(ws) || (aka.length ? null : w);
                 if (w) { take(w); return; }
                 clearInterval(tick);
                 if (o.original && o.original !== title) {
@@ -2534,6 +2560,16 @@
         return t;
     };
 
+    // 在这条线路上从哪接着放:{ at 秒, ads 它前面已知的插播 }。存的是别的线路的位置 → 按正片时间放(插播是各线路自己加的,原时间只在同一条线路上有意义;
+    //   网页同一套,见 index.html _posNow)。没有正片时间的旧记录照旧
+    api.resumeOn = function (work, epName, single, line) {
+        var t = api.getResume(work, epName, single);
+        if (!t) return { at: 0, ads: 0 };
+        var v = lsJSON(progressKey(work.title, epName, single), null) || {}, c = v.c;
+        if (typeof c !== 'number' || !v.s) return { at: t, ads: 0 };
+        return v.s === (line && line.key) ? { at: t, ads: Math.max(0, t - c) } : { at: c, ads: 0 };
+    };
+
     var H = { list: null, pushT: 0, lastPush: 0, pushing: null };
     function histLoad() {
         if (H.list) return H.list;
@@ -2582,25 +2618,27 @@
         };
     }
     // 移植 addToWatchHistory(去掉网页版的试看 / 离线上下文 / 搜索结果补线路)
-    function addHist(name, poster, episode, progress, duration, groupData, srcKey) {
+    function addHist(name, poster, episode, progress, duration, groupData, srcKey, main) {
         if (name) { var t = tombLoad(); if (t[name] != null) { delete t[name]; tombSave(t); } }
         var list = histLoad();
         var ex = findIdx(list, function (it) { return it.name === name; });
         var item = {
             name: name, poster: poster || '', episode: episode || null,
             progress: duration > 0 ? Math.min(Math.round((progress / duration) * 100), 100) : 0,
-            progressTime: Math.round(progress) || 0, progressDuration: Math.round(duration) || 0,
-            watchedAt: new Date().toISOString(), lastSourceKey: srcKey || null,
-            groupData: groupData || null
+            progressTime: Math.round(progress) || 0, progressDuration: Math.round(duration) || 0
         };
+        if (typeof main === 'number' && isFinite(main)) item.progressMain = Math.round(main);   // 正片时间(去掉插播),见 resumeOn
+        item.watchedAt = new Date().toISOString();
+        item.lastSourceKey = srcKey || null;
+        item.groupData = groupData || null;
         if (ex !== -1) list.splice(ex, 1);
         list.unshift(item);
         if (list.length > 50) list.length = 50;
         histStore(false);
         return item;
     }
-    // 移植 saveProgress:离结尾 2 分钟内 = 看完(清进度,历史记 100%);1 分钟以内不记
-    api.saveProgress = function (work, lineIdx, epIdx, t, dur) {
+    // 移植 saveProgress:离结尾 2 分钟内 = 看完(清进度,历史记 100%);1 分钟以内不记。ads = t 前面已知的插播秒数
+    api.saveProgress = function (work, lineIdx, epIdx, t, dur, ads) {
         if (!work || !work.title || !work.lines) return;
         var line = work.lines[lineIdx] || work.lines[0];
         if (!line) return;
@@ -2614,8 +2652,9 @@
             lsDel(key);
             addHist(work.title, work.poster, epName, duration, duration, groupDataOf(work), line.key);
         } else if (t > 60) {
-            lsSet(key, { time: Math.floor(t), date: new Date().toISOString() });
-            addHist(work.title, work.poster, epName, t, duration, groupDataOf(work), line.key);
+            var main = Math.max(0, t - (+ads || 0));   // 正片时间 + 是哪条线路:在别的线路上接着放用
+            lsSet(key, { time: Math.floor(t), date: new Date().toISOString(), c: Math.floor(main), s: line.key || '' });
+            addHist(work.title, work.poster, epName, t, duration, groupDataOf(work), line.key, main);
         } else return;
         fire('tv:hist', { local: true });
     };
@@ -2801,7 +2840,9 @@
                 TV.each(m.list, function (item) {
                     if (item.progressTime && item.progressTime > 60) {
                         var name = (item.groupData && item.groupData.name) || item.name;
-                        lsSet(progressKey(name, item.episode, !item.episode), { time: item.progressTime, date: item.watchedAt });
+                        var rec = { time: item.progressTime, date: item.watchedAt };
+                        if (typeof item.progressMain === 'number' && item.lastSourceKey) { rec.c = item.progressMain; rec.s = item.lastSourceKey; }
+                        lsSet(progressKey(name, item.episode, !item.episode), rec);
                     }
                 });
                 fire('tv:hist', { remote: true });

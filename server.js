@@ -2,6 +2,8 @@
 if (!process.env.VERCEL) {
     require('dotenv').config();
 }
+// 照着示例抄、没换掉的占位 key(your_api_key…)当没填:首页改用豆瓣,而不是拿它去问 TMDB 全是 401
+if (/^your_api_key/i.test(process.env.TMDB_API_KEY || '')) process.env.TMDB_API_KEY = '';
 
 const express = require('express');
 const axios = require('axios');
@@ -170,6 +172,26 @@ const LIVE_M3U_EXTRA = (process.env['LIVE_M3U_EXTRA'] || '').split(',').map(s =>
 // 布尔型环境变量：0/false/no/off/空 都算"未开启"——JS 里 "0"/"false" 是 truthy，
 // 用户把 LIVE_TV_DISABLED=0 当"不禁用"填时曾把整个直播关掉(线上事故:首页直播频道消失)。
 const envFlag = (name) => { const v = String(process.env[name] ?? '').trim().toLowerCase(); return v !== '' && v !== '0' && v !== 'false' && v !== 'no' && v !== 'off'; };
+// 🎬 TMDB 两个官方域名 + 站长的反代自动切换(见 lib/tmdb-host):服务器在国内也能直连,不用先搭反代。
+//    SERVER_IN_CHINA=true:配了 TMDB_PROXY_URL 时,服务器自己的请求一律先走反代
+const SERVER_IN_CHINA = envFlag('SERVER_IN_CHINA');
+const tmdbHost = require('./lib/tmdb-host').createTmdbHost({
+    http: axios, key: () => process.env.TMDB_API_KEY, proxyUrl: () => process.env['TMDB_PROXY_URL'],
+    log: (m) => console.log('[TMDB]', m),
+});
+// 🚦 问豆瓣的唯一出口(见 lib/douban-gate):「相关推荐」和「首页用豆瓣」共用一个限速
+const doubanGate = require('./lib/douban-gate').createDoubanGate({
+    httpGet: (url, o) => axios.get(url, { headers: o.headers, timeout: o.timeout, maxRedirects: 0, maxContentLength: 4 * 1024 * 1024 }),
+    log: (m) => console.log('[豆瓣]', m),
+});
+// 🏠 首页的轮播和榜单用 TMDB 还是豆瓣(见 lib/home-douban):站长后台「概览」页能切,HOME_SOURCE=tmdb|douban 是默认;没配 TMDB_API_KEY = 豆瓣
+const homeDouban = require('./lib/home-douban').createHomeDouban({
+    http: axios, gate: doubanGate, hasTmdb: () => !!process.env.TMDB_API_KEY, env: () => process.env.HOME_SOURCE,
+    db: () => (cacheManager.type === 'sqlite' ? cacheManager.db : null),
+    dbWhy: () => (cacheManager.dbError ? 'CACHE_TYPE 是 sqlite，但数据库没打开：' + cacheManager.dbError : 'CACHE_TYPE 现在是 ' + CACHE_TYPE + '，要设成 sqlite 再重启'),
+    cacheGet: (k) => cacheManager.get('detail', k), cacheSet: (k, v, ttl) => cacheManager.set('detail', k, v, ttl),
+    log: (m) => console.log('[豆瓣首页]', m),
+});
 const LIVE_TV_ENABLED = !envFlag('LIVE_TV_DISABLED');
 // LIVE_M3U_DISABLE=1：关掉所有内置上游(vbskycn/iptv-org/国际)，只用 LIVE_M3U_EXTRA 自定义源。
 const LIVE_BUILTIN = !envFlag('LIVE_M3U_DISABLE');
@@ -335,26 +357,17 @@ function isMainlyEnglish(text) {
  * @returns {Promise<string[]>} - 找到的中文标题数组
  */
 async function fetchChineseTitleFromTMDB(englishTitle) {
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
-    const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-    if (!TMDB_API_KEY) return [];
-
-    // 构建 TMDB API 基础 URL（支持代理）
-    // cloudflare-tmdb-proxy.js 需要 /api/3/ 前缀
-    const TMDB_BASE = TMDB_PROXY_URL
-        ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 代理需要 /api/3 前缀
-        : 'https://api.themoviedb.org/3';
+    if (!process.env.TMDB_API_KEY) return [];
 
     try {
         // 先用英文搜索找到影片 ID
-        const searchUrl = `${TMDB_BASE}/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(englishTitle)}&language=en-US`;
-        const searchResponse = await axios.get(searchUrl, { timeout: 8000 });
+        const found = await tmdbHost.get('/search/multi', { query: englishTitle, language: 'en-US' }, { timeout: 8000, proxyFirst: true });
 
-        if (!searchResponse.data.results || searchResponse.data.results.length === 0) {
+        if (!found.results || found.results.length === 0) {
             return [];
         }
 
-        const firstResult = searchResponse.data.results[0];
+        const firstResult = found.results[0];
         const mediaType = firstResult.media_type;  // movie 或 tv
         const id = firstResult.id;
 
@@ -363,11 +376,10 @@ async function fetchChineseTitleFromTMDB(englishTitle) {
         }
 
         // 用中文语言获取详情，TMDB 会返回中文标题
-        const detailUrl = `${TMDB_BASE}/${mediaType}/${id}?api_key=${TMDB_API_KEY}&language=zh-CN`;
-        const detailResponse = await axios.get(detailUrl, { timeout: 8000 });
+        const detail = await tmdbHost.get(`/${mediaType}/${id}`, { language: 'zh-CN' }, { timeout: 8000, proxyFirst: true });
 
         const chineseTitles = [];
-        const chineseTitle = detailResponse.data.title || detailResponse.data.name;
+        const chineseTitle = detail.title || detail.name;
 
         if (chineseTitle && chineseTitle !== englishTitle) {
             chineseTitles.push(chineseTitle);
@@ -376,11 +388,10 @@ async function fetchChineseTitleFromTMDB(englishTitle) {
 
         // 尝试获取更多别名（alternative_titles）- 使用较短超时，失败不影响主流程
         try {
-            const altUrl = `${TMDB_BASE}/${mediaType}/${id}/alternative_titles?api_key=${TMDB_API_KEY}`;
-            const altResponse = await axios.get(altUrl, { timeout: 5000 });
+            const altData = await tmdbHost.get(`/${mediaType}/${id}/alternative_titles`, null, { timeout: 5000, proxyFirst: true });
 
             // 电影用 titles，电视剧用 results
-            const alternatives = altResponse.data.titles || altResponse.data.results || [];
+            const alternatives = altData.titles || altData.results || [];
 
             // 查找中文地区的别名 (CN, TW, HK)
             for (const alt of alternatives) {
@@ -621,12 +632,14 @@ async function fetchWithProxyFallbackBg(url, options, siteKey) {
 }
 
 // 缓存配置
-const CACHE_TYPE = process.env.CACHE_TYPE || 'json'; // json, sqlite, memory, none
+//   只认开头那个单词:值后面带了看不见的空格 / 引号、写成大写也算(以前会悄悄当成没开,日志里也没有报错)
+const CACHE_TYPE = (/[a-z]+/i.exec(process.env.CACHE_TYPE || '') || ['json'])[0].toLowerCase(); // json, sqlite, memory, none
 const SEARCH_CACHE_JSON = path.join(__dirname, 'cache_search.json');
 const DETAIL_CACHE_JSON = path.join(__dirname, 'cache_detail.json');
 const INTRO_CACHE_JSON = path.join(__dirname, 'cache_intro.json');
 const INTRO_ENV_CACHE_JSON = path.join(__dirname, 'cache_intro_env.json');
-const CACHE_DB_FILE = path.join(__dirname, 'cache.db');
+// Docker 挂 cache.db 时宿主机上还没有这个文件 → Docker 会建一个同名【目录】挂进来 → 把库放在目录里(一样存得住),不退回内存
+const CACHE_DB_FILE = ((f) => { try { return fs.statSync(f).isDirectory() ? path.join(f, 'cache.db') : f; } catch (e) { return f; } })(path.join(__dirname, 'cache.db'));
 
 console.log(`[System] Cache Type: ${CACHE_TYPE}`);
 
@@ -743,14 +756,18 @@ class CacheManager {
                         kind TEXT,
                         category TEXT,
                         ctx TEXT,
-                        ip_hash TEXT
+                        ip_hash TEXT,
+                        email TEXT,
+                        site TEXT,
+                        mail TEXT
                     )
                 `);
                 // 求片：为帮站长准确找片新增的可选字段(年份/外文名又名/导演主演)。
                 // 📣 反馈中心(同一张表):kind 类型(request 求片 / playback 播放问题 / other 其他建议;老行为空 = 求片)、
                 //   category 播放问题的具体问题、ctx 自动带上的播放信息(JSON)、ip_hash 访客限流用(IP 加盐哈希,不存原 IP)。
+                // ✉️ 回复发邮件(lib/feedback-mail):email 提交时自己填的(选填)、site 在哪个域名交的(信里的链接用)、mail 发信状态(JSON)。
                 // 用幂等 ALTER 给【已存在】的旧表补列(SQLite 列已存在会抛错→吞掉即可)，免破坏旧数据。
-                for (const col of ['year', 'aka', 'cast_info', 'kind', 'category', 'ctx', 'ip_hash']) {
+                for (const col of ['year', 'aka', 'cast_info', 'kind', 'category', 'ctx', 'ip_hash', 'email', 'site', 'mail']) {
                     try { this.db.exec(`ALTER TABLE content_requests ADD COLUMN ${col} TEXT`); } catch (e) { /* 列已存在 */ }
                 }
                 this.db.exec(`CREATE INDEX IF NOT EXISTS idx_req_ip ON content_requests(ip_hash, created_at)`);
@@ -775,12 +792,10 @@ class CacheManager {
                 this.db.exec(`CREATE INDEX IF NOT EXISTS idx_req_status ON content_requests(status)`);
                 this.db.exec(`CREATE INDEX IF NOT EXISTS idx_stats_active ON user_stats(last_active)`);
 
-                // 清理过期数据
-                this.db.prepare('DELETE FROM cache WHERE expire < ?').run(Date.now());
-
-                console.log(`[SQLite Cache] Database initialized: ${CACHE_DB_FILE}`);
+                console.log(`[SQLite Cache] Database initialized: ${CACHE_DB_FILE}`);   // 过期数据由下面的 cleanup() 一小批一小批清,不在这里一口气删
             } catch (e) {
                 console.error('[SQLite Cache] Init failed, falling back to memory:', e.message);
+                this.dbError = String(e.message).split('\n')[0].slice(0, 120);   // 站长后台「概览」页会写出来
                 this.type = 'memory';
             }
         }
@@ -878,18 +893,43 @@ class CacheManager {
             }
             return;
         }
-        if (this.type === 'sqlite' && this.db) {
+        if (this.type === 'sqlite' && this.db) this._sweep();
+    }
+
+    // sqlite 清过期:一小批一小批删,每干 SWEEP_SLICE_MS 就歇 SWEEP_GAP_MS,让别的请求先走。
+    //   better-sqlite3 是同步的:一小时过期几千条(一条搜索结果十几 KB,散在 2GB 多的库里),以前一句 DELETE 全删完,
+    //   磁盘慢的时候要 40 秒 ~ 2 分半,这期间整个网站一个请求都答不了(线上 2026-12-20 每小时停一次,启动时也要先停一次)。
+    //   先用 idx_expire 取一批 rowid(只读索引,不碰正文),再逐条删;删之前又被重新写过的(rowid 变了 / 没过期)不会误删。
+    _sweep() {
+        if (this._sweeping) return;   // 上一轮还没清完
+        this._sweeping = true;
+        const cut = Date.now();
+        let ids = [], removed = 0;
+        const slice = () => {
+            let more = true;
             try {
-                const result = this.db.prepare('DELETE FROM cache WHERE expire < ?').run(Date.now());
-                if (result.changes > 0) {
-                    console.log(`[SQLite Cache] Cleaned ${result.changes} expired entries`);
-                }
+                const pick = this.db.prepare('SELECT rowid AS r FROM cache WHERE expire < ? ORDER BY expire LIMIT 200');
+                const del = this.db.prepare('DELETE FROM cache WHERE rowid = ? AND expire < ?');
+                const t0 = Date.now();
+                this.db.transaction(() => {
+                    do {
+                        if (!ids.length) ids = pick.all(cut).map((x) => x.r);
+                        if (!ids.length) { more = false; break; }
+                        removed += del.run(ids.pop(), cut).changes;
+                    } while (Date.now() - t0 < SWEEP_SLICE_MS);
+                })();
             } catch (e) {
                 console.error('[SQLite Cache] Cleanup error:', e.message);
+                more = false;   // 这一轮算了,下个小时再来
             }
-        }
+            if (more) { const tm = setTimeout(slice, SWEEP_GAP_MS); if (tm.unref) tm.unref(); return; }
+            this._sweeping = false;
+            if (removed > 0) console.log(`[SQLite Cache] Cleaned ${removed} expired entries`);
+        };
+        slice();
     }
 }
+const SWEEP_SLICE_MS = 25, SWEEP_GAP_MS = 100;
 
 const cacheManager = new CacheManager(CACHE_TYPE);
 cacheManager.cleanup();   // json 模式:启动时先把上次留在文件里的过期条目清掉
@@ -995,7 +1035,7 @@ const apiLimiter = rateLimit({
         // 图片代理请求不限流（前端有大量图片）
         if (req.path.startsWith('/api/tmdb-image/')) return true;
         // TMDB 代理请求不限流
-        if (req.path === '/api/tmdb-proxy') return true;
+        if (req.path === '/api/tmdb-proxy' || req.path === '/api/home/douban') return true;
         return false;
     }
 });
@@ -1092,13 +1132,33 @@ try {
     });
     webPush.registerRoutes(app);
 } catch (e) { console.warn('[WebPush] 模块加载失败,推送已禁用:', e.message); webPush = null; }
-// 求片状态变为 已履行/需补充/已拒绝 → 推送给提交人(单条:POST /api/requests/admin;批量:lib/user-stats 回调)。发完不等,失败只记日志
+// ✉️ 反馈 / 求片有回复时发邮件提醒(见 lib/feedback-mail):SMTP_HOST / SMTP_USER / SMTP_PASS / MAIL_FROM 配齐才开(/api/config 的 feedback_mail)。
+//    收件人 = 提交时自己填的邮箱(选填);机场账号没填就用登录邮箱(按令牌里的哈希核对过的才算,见 v2bLabelOf)
+let feedbackMail = null;
+try {
+    feedbackMail = require('./lib/feedback-mail').createFeedbackMail({
+        db: () => REQ_DB_OK() ? cacheManager.db : null,
+        siteUrl: () => process.env.SITE_URL || '',
+        hosts: require('./lib/app-download').OFFICIAL_HOSTS,
+        feedbackOn: () => feedbackOn(),
+        isBanned: (token) => isBanned(token),
+        accountEmail: (token, label) => {
+            if (typeof token !== 'string' || !token.startsWith('v2board_')) return '';
+            const r = v2bLabelOf(token, label) ? null : cacheManager.db.prepare('SELECT label FROM user_stats WHERE user_token = ?').get(token);
+            return v2bLabelOf(token, label) || v2bLabelOf(token, r && r.label);
+        }
+    });
+    if (!process.env.VERCEL) feedbackMail.start();
+} catch (e) { console.warn('[反馈邮件] 模块加载失败,回复只在站内看:', e.message); feedbackMail = null; }
+// 求片状态变为 已履行/需补充/已拒绝 → 推送给提交人 + 发邮件(单条:POST /api/requests/admin;批量:lib/user-stats 回调)。发完不等,失败只记日志
 //   📣 播放问题 / 其他建议(kind)用另一套字;访客(anon:… 令牌)没有推送订阅,sendToUser 找不到人就是空操作
 const REQ_PUSH_BODY = { fulfilled: '有结果了,点开查看', need_info: '站长需要你补充一些信息', rejected: '暂时没能找到,点开查看说明' };
 const FB_PUSH_BODY = { fulfilled: '已经处理好了,点开查看', need_info: '站长需要你补充一些信息', rejected: '站长回复了你的反馈,点开查看' };
 function notifyRequestStatus(list) {
+    list = Array.isArray(list) ? list : [list];
+    if (feedbackMail) feedbackMail.onStatus(list);
     if (!webPush) return;
-    for (const r of (Array.isArray(list) ? list : [list])) {
+    for (const r of list) {
         if (!r || !r.user_token || r.from === r.to || !Object.prototype.hasOwnProperty.call(REQ_PUSH_BODY, r.to)) continue;
         if (String(r.user_token).startsWith('anon:')) continue;
         const name = String(r.name || '').slice(0, 40);
@@ -1126,7 +1186,8 @@ try {
         identity: (token, label) => userIdentity(token, label),
         adminAuthed: (req) => adminAuthed(req),
         ipKey,
-        onRequestStatus: (rows) => notifyRequestStatus(rows)   // 后台批量改求片状态 → 推送提交人
+        onRequestStatus: (rows) => notifyRequestStatus(rows),   // 后台批量改求片状态 → 推送提交人
+        requestMail: (row) => feedbackMail ? feedbackMail.info(row) : null   // 后台卡片上「回复发到哪个邮箱 / 发了没有」
     });
     userStats.registerRoutes(app);
 } catch (e) { console.warn('[UserStats] 模块加载失败,观看/分享统计与新版站长接口已禁用:', e.message); userStats = null; }
@@ -1263,6 +1324,7 @@ const TITLE_INDEX_DB_FILE = process.env.TITLE_INDEX_DB ? path.resolve(process.en
 let titleIndex = null;
 if (!process.env.VERCEL) {
     try {
+        fs.mkdirSync(path.dirname(TITLE_INDEX_DB_FILE), { recursive: true });   // TITLE_INDEX_DB 指到还没建的目录(Docker 只写了变量、忘了挂目录):自己建,不然索引整个用不了
         titleIndex = require('./lib/title-index').createTitleIndex({
             dbFile: TITLE_INDEX_DB_FILE,
             sites: () => allSites().filter(s => s && s.active !== false && !(kazumi && kazumi.isKzSite(s))),
@@ -1275,8 +1337,9 @@ if (!process.env.VERCEL) {
         titleIndex.start();   // 启动 90s 后第一轮,之后每分钟
     } catch (e) { console.warn('[TitleIndex] 模块加载失败,关了搜索的站继续搜不到:', e.message); titleIndex = null; }
 }
-// 🔤 搜索纠错(见 lib/title-fix):打错字(同音字 / 繁体 / 数字写法 / 多字少字 / 拼音 / 后面带杂词)时,拿片库(上面的 title-index.db)
-//    找最像的那部,插在原词后面一起搜,并告诉前端(SSE event: fix → 「已按「X」搜索 · 只搜原词」)。
+// 🔤 名字对不上时怎么搜(见 lib/title-fix):原词在资源站里(几乎)搜不到时,拿片库(上面的 title-index.db)找
+//    ① 又名就是它的 ② 打错字的(同音字 / 繁体 / 数字写法 / 多字少字 / 拼音 / 后面带杂词)③ 按字和读音算相近的,
+//    插在原词后面一起搜,并告诉前端(SSE event: fix → 「在资源站叫「X」/ 已按「X」搜索 · 只搜原词」)。
 //    只在用户自己发起的搜索(?fix=1)里做;在后台线程里算,等不到 0.4 秒就照常搜。TITLE_FIX_DISABLE=1 关闭
 const TITLE_FIX_ENABLED = !envFlag('TITLE_FIX_DISABLE');
 let titleFix = null;
@@ -1289,6 +1352,25 @@ if (!process.env.VERCEL && titleIndex) {
         });
         titleFix.start();   // 启动 30 秒后建表,之后每 6 小时重读片库
     } catch (e) { console.warn('[TitleFix] 模块加载失败,搜索不纠错:', e.message); titleFix = null; }
+}
+// 🏷️ 又名库(见 lib/title-alias):同一部剧首页(TMDB)和资源站叫法不一样时,按首页的名字搜什么都没有 → 把几个资源站详情里自带的「又名」
+//    收进 title-index.db,搜索时按别名也找得到。默认挑 3 个又名写得全的站(启动 2.5 分钟后开始翻,约 1 小时、300 MB,之后每 6 小时收新片);
+//    ALIAS_SITES=站点key,逗号分隔 指定用哪几个站;TITLE_ALIAS_DISABLE=1 关闭
+let titleAlias = null;
+if (titleFix) {
+    try {
+        titleAlias = require('./lib/title-alias').createTitleAlias({
+            dbFile: TITLE_INDEX_DB_FILE,
+            sites: () => allSites().filter(s => s && s.active !== false && !(kazumi && kazumi.isKzSite(s))),
+            prepare: async () => !(REMOTE_DB_URL && !remoteDbCache && !(await loadRemoteDb())),
+            httpGet: async (url, timeout) => (await axios.get(url, { timeout, responseType: 'text', transformResponse: [(x) => x], maxContentLength: 16 * 1024 * 1024 })).data,
+            only: String(process.env.ALIAS_SITES || '').split(',').map(s => s.trim()).filter(Boolean),
+            enabled: () => TITLE_FIX_ENABLED && TITLE_INDEX_ENABLED && !envFlag('TITLE_ALIAS_DISABLE'),
+            onUpdate: () => titleFix.reload(),   // 新收的又名攒够一批 / 一个站翻完 → 查找线程重读
+            log: (...a) => console.log('[TitleAlias]', ...a)
+        });
+        titleAlias.start();
+    } catch (e) { console.warn('[TitleAlias] 模块加载失败,搜索不认又名:', e.message); titleAlias = null; }
 }
 // 📅 全站追剧周表(见 lib/update-calendar):每 30 分钟拉几个大资源站「最近 N 小时更新」(?ac=detail&h=),按资源站的更新日期归天、
 //    按片名去重,分 电视剧/动漫/综艺/电影/纪录片/短剧 存进 cache.db;首页「追剧日历」读 /api/calendar。
@@ -1402,12 +1484,8 @@ app.post('/api/voice/transcribe', voiceLimiter, async (req, res) => {
 //    站长后台选了模型就按后台的(每次请求现取,改了不用重启)
 const AI_FIND_ENABLED = cfAi.enabled() && !envFlag('AI_FIND_DISABLE');
 async function tmdbGetServer(p, params) {
-    const key = process.env.TMDB_API_KEY;
-    if (!key) return null;
-    const proxy = process.env['TMDB_PROXY_URL'];
-    const base = proxy ? `${proxy.replace(/\/$/, '')}/api/3` : 'https://api.themoviedb.org/3';
-    const r = await axios.get(base + p, { params: Object.assign({ api_key: key }, params), timeout: 6000 });
-    return r.data;
+    if (!process.env.TMDB_API_KEY) return null;
+    return tmdbHost.get(p, params, { timeout: 6000, proxyFirst: true });
 }
 const aiFind = AI_FIND_ENABLED ? require('./lib/ai-find').createAiFind({
     ai: cfAi,
@@ -1639,13 +1717,9 @@ async function renderSharePage(req, res, rawName) {
     let poster = `${siteUrl}/icon.png`;
     // 尽力用 TMDB 搜一张海报作为卡片大图（失败/超时则用站点图标，不阻塞）
     try {
-        const TMDB_API_KEY = process.env.TMDB_API_KEY;
-        if (TMDB_API_KEY && name) {
-            const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-            const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-            const base = (TMDB_PROXY_URL && serverInChina) ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3` : 'https://api.themoviedb.org/3';
-            const r = await axios.get(`${base}/search/multi`, { params: { api_key: TMDB_API_KEY, language: 'zh-CN', query: name }, timeout: 2500 });
-            const hit = ((r.data && r.data.results) || []).find(x => x.poster_path || x.backdrop_path);
+        if (process.env.TMDB_API_KEY && name) {
+            const d = await tmdbHost.get('/search/multi', { language: 'zh-CN', query: name }, { timeout: 2500, proxyFirst: SERVER_IN_CHINA });
+            const hit = (d.results || []).find(x => x.poster_path || x.backdrop_path);
             if (hit) poster = `https://image.tmdb.org/t/p/w500${hit.poster_path || hit.backdrop_path}`;
         }
     } catch (e) { /* 忽略，用站点图标 */ }
@@ -2309,6 +2383,8 @@ app.get('/api/config', (req, res) => {
     res.json({
         tmdb_api_key: process.env.TMDB_API_KEY,
         tmdb_proxy_url: process.env['TMDB_PROXY_URL'],
+        // 🏠 首页的轮播和榜单用谁的:'tmdb' / 'douban'(douban = 前端改问 /api/home/douban)
+        home_source: homeDouban.source(),
         // CORS 代理 URL（用于中转无法直接访问的资源站 API）。cors_proxy_url=主代理(向后兼容);
         // cors_proxy_urls=全部代理(前端故障时轮换到备用 worker)
         cors_proxy_url: member ? (CORS_PROXY_URL || null) : null,
@@ -2326,6 +2402,8 @@ app.get('/api/config', (req, res) => {
         // 📣 反馈中心(求片 / 播放问题 / 其他建议)跟着求片开关;没登录也能交(整站登录墙开着时不行,反正访客进不来)
         feedback_enabled: feedbackOn(),   // 📣 反馈中心开关(后台「反馈」页):关 = 只有原来的求片
         feedback_anon: feedbackOn() && ACCESS_PASSWORDS.length === 0,
+        // ✉️ 有回复时能发邮件(配了 SMTP_*):提交时可以留邮箱
+        feedback_mail: !!process.env.ADMIN_TOKEN && !!(feedbackMail && feedbackMail.enabled()),
         // 📺 直播(IPTV)：默认开启，设 LIVE_TV_DISABLED=1 关闭 → 前端隐藏直播区
         live_enabled: LIVE_TV_ENABLED,
         // ✂️ 剪掉插播后的清单托管可用(Safari 原生 HLS 播放前去插播要它;Vercel 无状态 → false)
@@ -2854,6 +2932,8 @@ function tmdbPosterPath(p) {
 //     整站登录墙开着(配了访问密码)时访客进不来,接口也不收访客的。
 //   · 限流:每 IP 每分钟 6 次(express-rate-limit);访客按 IP(加盐哈希)每小时 3 条、每天 10 条,全站访客每天合计 300 条;
 //     登录用户每人每天 20 条;没处理完的求片每人 3 条(老规矩)、播放问题 + 其他建议合计 5 条。
+//   · 邮箱(选填,email):有回复时发邮件提醒;不填就只在站内看。补充信息重新提交时(refill = 原来那条的 id)没另填就沿用原来留的。
+//     库里存原文(站长后台看得到),用户自己的「我的反馈」里只回打码的。
 const FB_KINDS = ['request', 'playback', 'other'];
 const FB_CATS = ['stall', 'fail', 'audio', 'ad', 'danmaku', 'wrong', 'other'];   // 卡顿 / 播不了 / 声音 / 广告 / 弹幕错位 / 内容集数不对 / 其他
 const FB_STATUSES = ['pending', 'processing', 'need_info', 'fulfilled', 'rejected'];
@@ -2926,8 +3006,28 @@ const feedbackBurst = rateLimit({
     handler: (req, res) => { res.set('Cache-Control', 'no-store'); res.status(429).json({ error: '提交太频繁了，歇一会儿再试' }); }
 });
 
+// 邮箱域名收不收信:只有明确「没有这个域名 / 没有收信服务器」才算不收(多半是打错了,发出去会退信);查不出来的一律放行
+async function mailDomainOk(email) {
+    if (/^off$/i.test(process.env.SMTP_SECURE || '')) return true;   // 本机测试:不查 DNS
+    const dns = require('dns').promises, host = email.split('@')[1];
+    const slow = new Promise((r) => { const t = setTimeout(() => r(true), 2500); if (t.unref) t.unref(); });
+    const none = (e) => !!e && (e.code === 'ENOTFOUND' || e.code === 'ENODATA');
+    const ask = dns.resolveMx(host).then((mx) => mx.some(x => x.exchange && x.exchange !== '.'),
+        (e) => none(e) ? dns.resolve4(host).then(() => true, (e2) => !none(e2)) : true);   // 没 MX 但有 A 记录的也能收
+    return Promise.race([ask, slow]).catch(() => true);
+}
+
 // 提交求片 / 反馈
-app.post('/api/requests', feedbackBurst, (req, res) => {
+app.post('/api/requests', feedbackBurst, async (req, res, next) => {
+    const raw = feedbackMail && feedbackMail.enabled() && req.body ? String(req.body.email || '').trim() : '';
+    req.fbEmail = '';
+    if (!raw) return next();
+    const email = feedbackMail.cleanEmail(raw);
+    if (!email) return res.status(400).json({ error: '邮箱格式不对，检查一下；不想留邮箱就清空' });
+    if (!await mailDomainOk(email)) return res.status(400).json({ error: '@' + email.split('@')[1] + ' 收不了信，看看邮箱是不是打错了；不想留邮箱就清空' });
+    req.fbEmail = email;
+    next();
+}, (req, res) => {
     if (!ADMIN_TOKEN) return res.status(403).json({ error: '求片功能未开启' });  // 未配 ADMIN_TOKEN = 功能关闭
     const b = req.body || {};
     const kind = FB_KINDS.includes(b.kind) ? b.kind : 'request';
@@ -2967,13 +3067,16 @@ app.post('/api/requests', feedbackBurst, (req, res) => {
             const open = db.prepare("SELECT COUNT(*) c FROM content_requests WHERE user_token = ? AND COALESCE(kind, 'request') != 'request' AND status IN ('pending', 'processing')").get(owner).c;
             if (open >= 5) return res.status(429).json({ error: '最多同时有 5 条没处理完的反馈，等处理完或先撤销几条' });
         }
-        const info = db.prepare(`INSERT INTO content_requests (user_token, user_label, name, tmdb_id, poster, note, year, aka, cast_info, status, created_at, updated_at, kind, category, ctx, ip_hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`).run(
+        const mailOn = !!(feedbackMail && feedbackMail.enabled());
+        let email = req.fbEmail || '';
+        if (mailOn && !email && b.refill) { const old = db.prepare('SELECT email FROM content_requests WHERE id = ? AND user_token = ?').get(Number(b.refill) || 0, owner); email = (old && old.email) || ''; }
+        const info = db.prepare(`INSERT INTO content_requests (user_token, user_label, name, tmdb_id, poster, note, year, aka, cast_info, status, created_at, updated_at, kind, category, ctx, ip_hash, email, site)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`).run(
             owner, isAnon ? '' : v2bLabelOf(owner, label).slice(0, 120), title.slice(0, 200),
             kind === 'request' ? String(tmdb_id || '').slice(0, 40) : '', kind === 'request' ? tmdbPosterPath(poster) : '', noteS,
             kind === 'request' ? String(year || '').slice(0, 20) : '', kind === 'request' ? String(aka || '').slice(0, 200) : '',
             kind === 'request' ? String(cast || '').slice(0, 200) : '', now, now,
-            kind, kind === 'playback' ? (FB_CATS.includes(b.category) ? b.category : 'other') : '', ctx, ipH);
+            kind, kind === 'playback' ? (FB_CATS.includes(b.category) ? b.category : 'other') : '', ctx, ipH, email, mailOn ? feedbackMail.siteOf(req) : '');
         if (userStats) userStats.invalidate();   // 📊 后台概览/用户列表的求片数有 20s 缓存
         res.json({ ok: true, id: info.lastInsertRowid });
     } catch (e) { console.error('[求片提交]', e.message); res.status(500).json({ error: 'Database error' }); }
@@ -3003,11 +3106,19 @@ app.get('/api/requests/mine', (req, res) => {
     try {
         const o = who.owners;
         const rows = cacheManager.db.prepare(`SELECT id, name, tmdb_id, poster, note, year, aka, cast_info, status, fulfill_link, fulfill_note, created_at, updated_at,
-            COALESCE(kind, 'request') kind, category, ctx
+            COALESCE(kind, 'request') kind, category, ctx, user_token, user_label, email
             FROM content_requests WHERE user_token IN (?, ?) ORDER BY created_at DESC LIMIT 100`).all(o[0], o[1] || o[0]);
+        for (const r of rows) {
+            r.mail_to = feedbackMail ? feedbackMail.maskedFor(r) : '';   // ✉️ 回复会发到哪(打码)
+            delete r.user_token; delete r.user_label; delete r.email;
+        }
         res.json({ requests: rows });
     } catch (e) { res.status(500).json({ error: 'Database error' }); }
 });
+
+// 🏠 首页用豆瓣:GET /api/home/douban?row=&page=;站长切换 GET / POST /api/admin/home-source { source: 'tmdb' | 'douban' | null }(见 lib/home-douban)
+homeDouban.registerRoutes(app, { adminOk: (req) => adminTokenMatch(req.headers['x-admin-token'] || (req.body && req.body.admin)) });
+if (!process.env.VERCEL) homeDouban.start();
 
 // 📣 站长:反馈中心开关 —— GET 看现状;POST { enabled: true | false | null }(null = 回到默认)
 function feedbackState() {
@@ -3063,6 +3174,11 @@ app.post('/api/requests/admin', (req, res) => {
             if (userStats) userStats.invalidate();
             return res.json({ ok: true, deleted: true });
         }
+        // ✉️ 补发 / 再发一次提醒邮件(状态没变时不会自动发)
+        if (action === 'mail') {
+            const ok = !!(feedbackMail && feedbackMail.resend(id));
+            return res.json(ok ? { ok: true, mail: feedbackMail.infoById(id) } : { ok: false, error: '发不了：这条还没回复，或者没有能用的邮箱' });
+        }
         const st = FB_STATUSES.includes(status) ? status : 'fulfilled';   // processing = 处理中(反馈中心加的)
         const prev = cacheManager.db.prepare('SELECT user_token, name, status, kind FROM content_requests WHERE id = ?').get(id);
         cacheManager.db.prepare(`UPDATE content_requests SET status = ?, fulfill_link = ?, fulfill_note = ?, updated_at = ? WHERE id = ?`)
@@ -3070,7 +3186,7 @@ app.post('/api/requests/admin', (req, res) => {
         if (userStats) userStats.invalidate();
         // 🔔 状态真的变了才推送(只改链接/说明不打扰)
         if (prev && prev.status !== st) notifyRequestStatus({ id, user_token: prev.user_token, name: prev.name, kind: prev.kind, from: prev.status, to: st });
-        res.json({ ok: true });
+        res.json({ ok: true, mail: feedbackMail ? feedbackMail.infoById(id) : null });
     } catch (e) { console.error('[求片履行]', e.message); res.status(500).json({ error: 'Database error' }); }
 });
 
@@ -3087,7 +3203,7 @@ const adminAuthed = (req) => {
 app.get('/api/admin/title-index', (req, res) => {
     if (!adminAuthed(req)) return res.status(403).json({ error: 'Forbidden' });
     if (!titleIndex) return res.json({ available: false, enabled: false, sites: [] });
-    try { res.json(Object.assign({ available: true }, titleIndex.status(), { titleFix: titleFix ? titleFix.status() : null })); }
+    try { res.json(Object.assign({ available: true }, titleIndex.status(), { titleFix: titleFix ? titleFix.status() : null, titleAlias: titleAlias ? titleAlias.status() : null })); }
     catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/admin/title-index/sample', (req, res) => {
@@ -3158,8 +3274,7 @@ app.get('/api/tmdb-proxy', async (req, res) => {
 
     if (!tmdbPath) return res.status(400).json({ error: 'Missing path' });
 
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
-    if (!TMDB_API_KEY) return res.status(500).json({ error: 'API Key not configured' });
+    if (!process.env.TMDB_API_KEY) return res.status(500).json({ error: 'API Key not configured' });
 
     // 构建唯一的缓存 Key (排序参数以确保 Key 稳定)
     const sortedParams = Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&');
@@ -3172,34 +3287,15 @@ app.get('/api/tmdb-proxy', async (req, res) => {
     }
 
     try {
-        // 判断是否来自中国大陆（支持 X-Client-Public-IP 头和私有 IP 检测）
-        const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-
-        // 只有配置了代理 URL 且用户来自中国大陆时，才使用代理
-        let useProxy = false;
-        if (TMDB_PROXY_URL) {
-            useProxy = await isChineseIP(req);
-        }
-
-        const TMDB_BASE = useProxy
-            ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 代理需要 /api/3 前缀
-            : 'https://api.themoviedb.org/3';  // 海外用户直连官方 API
+        // 配了反代时:服务器在国内,或者访客来自大陆(支持 X-Client-Public-IP 头和私有 IP 检测),先走反代;不通再换官方域名(见 lib/tmdb-host)
+        const proxyFirst = !!process.env['TMDB_PROXY_URL'] && (SERVER_IN_CHINA || await isChineseIP(req));
 
         // tmdbPath 格式如 /trending/all/week, /discover/movie 等
-        const finalUrl = `${TMDB_BASE}${tmdbPath}`;
-
-        const response = await axios.get(finalUrl, {
-            params: {
-                ...params,
-                api_key: TMDB_API_KEY,
-                language: 'zh-CN'
-            },
-            timeout: 15000  // 增加超时时间到 15 秒（代理可能较慢）
-        });
+        const data = await tmdbHost.get(String(tmdbPath), { ...params, language: 'zh-CN' }, { timeout: 15000, proxyFirst });
 
         // 缓存结果
-        cacheManager.set('detail', cacheKey, response.data, tmdbCacheTtl(tmdbPath, params));
-        res.json(response.data);
+        cacheManager.set('detail', cacheKey, data, tmdbCacheTtl(tmdbPath, params));
+        res.json(data);
     } catch (error) {
         console.error(`[TMDB Proxy Error] ${tmdbPath}:`, error.message);
         res.status(error.response?.status || 500).json({ error: 'Proxy request failed' });
@@ -3213,7 +3309,7 @@ let related = null;
 if (!envFlag('RELATED_DISABLE')) {
     try {
         related = require('./lib/related').createRelated({
-            httpGet: (url, o) => axios.get(url, { headers: o.headers, timeout: o.timeout, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024 }),
+            gate: doubanGate,
             tmdbGet: process.env.TMDB_API_KEY ? tmdbGetServer : null,
             cacheGet: (k) => cacheManager.get('detail', k),
             cacheSet: (k, v, ttl) => cacheManager.set('detail', k, v, ttl),
@@ -3415,13 +3511,9 @@ app.get('/api/preview', async (req, res) => {
 
     const data = { name, title: name, synopsis: '', poster: '', year: '' };
     try {
-        const TMDB_API_KEY = process.env.TMDB_API_KEY;
-        if (TMDB_API_KEY && previewTmdbBudgetOk()) {
-            const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-            const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-            const base = (TMDB_PROXY_URL && serverInChina) ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3` : 'https://api.themoviedb.org/3';
-            const r = await axios.get(`${base}/search/multi`, { params: { api_key: TMDB_API_KEY, language: 'zh-CN', query: name }, timeout: 2500 });
-            const results = (r.data && r.data.results) || [];
+        if (process.env.TMDB_API_KEY && previewTmdbBudgetOk()) {
+            const found = await tmdbHost.get('/search/multi', { language: 'zh-CN', query: name }, { timeout: 2500, proxyFirst: SERVER_IN_CHINA });
+            const results = found.results || [];
             // 优先选既有海报又有简介的，其次有海报的，最后第一个
             const hit = results.find(x => (x.poster_path || x.backdrop_path) && x.overview)
                 || results.find(x => x.poster_path || x.backdrop_path)
@@ -3802,6 +3894,9 @@ function danmakuTitleVariants(title) {
     if (m && m[1].trim()) { const cn = '零一二三四五六七八九十'; const n = +m[2]; if (n >= 1 && n <= 19) add(m[1] + '第' + (n <= 10 ? cn[n] : '十' + cn[n - 10]) + '季' + m[3]); }
     m = t.match(/^(.*[^\d\s])\s*([2-9])$/);
     if (m && !/第\s*\d+\s*季/.test(t)) add(m[1] + '第' + m[2] + '季');
+    // 资源站把年份写进片名(新聊斋2026,单独成一张卡):danmu_api 上叫「新聊斋」,带年份搜不到 → 去掉年份再搜。排序照旧拿原名比(去年份同名 + 片名里的年份当年份偏好)
+    m = t.match(/^(.*[^\d\s])\s*(?:19|20)\d{2}$/);
+    if (m && m[1].trim().length >= 2) add(m[1]);
     return out.slice(0, 2);
 }
 // episodes: [{episodeId,episodeTitle}]。epName=资源站集名。preferYear='2026'(可选,跨年同月日消歧)。
@@ -4828,15 +4923,24 @@ app.get('/api/search', async (req, res) => {
     // 🈶 繁体换成了简体:原词也搜一遍(少数站片名就是繁体);没登录只搜换过的,和以前一样一个词
     if (keyword !== rawKeyword && smartSearch && !lite && !searchKeywords.includes(rawKeyword)) searchKeywords.push(rawKeyword);
 
-    // 🔤 打错字:原词和它的变体在片库里一部都对不上 → 最像的那部插在原词后面一起搜(原词照搜:片库外的站可能有)
+    // 🔤 名字对不上:原词在资源站里(几乎)搜不到 → 片库里又名是它的、打错字的、相近的那几部,插在原词后面一起搜(原词照搜:片库外的站可能有)。
+    //    ?fix=alias 只按又名找、不猜:电视版点首页卡片直接打开,打错字 / 相近的可能是另一部
     let fix = null;
-    if (titleFix && smartSearch && !lite && req.query.fix === '1') {
-        try { fix = await titleFix.suggest(keyword, searchKeywords.slice(1)); } catch (e) { fix = null; }
-        if (fix && fix.to) {
-            const add = [fix.to, ...generateSearchKeywords(fix.to)].filter((v) => v && !searchKeywords.includes(v));
-            searchKeywords.splice(1, 0, ...new Set(add));
-            console.log(`[Search Fix] ${keyword} → ${fix.to} (${fix.how})`);
-        } else fix = null;
+    if (titleFix && smartSearch && !lite && (req.query.fix === '1' || req.query.fix === 'alias')) {
+        let f = null;
+        try { f = await titleFix.find(keyword, searchKeywords.slice(1), { full: req.query.fix === '1' }); } catch (e) { f = null; }
+        const names = f && f.list ? f.list.map((x) => x.name).slice(0, 3) : [];
+        if (names.length) {
+            const add = new Set();
+            for (const n of names) {
+                add.add(n);
+                // 只有一个名字:和用户自己搜它一样扩词;好几个:只多搜去掉季数的(每多一个词,每个站都多一次请求)
+                (names.length === 1 ? generateSearchKeywords(n) : [n.replace(/\s*第[一二三四五六七八九十\d]+[季部]$/, '')]).forEach((v) => add.add(v));
+            }
+            searchKeywords.splice(1, 0, ...new Set([...add].map((v) => String(v || '').trim()).filter((v) => v && !searchKeywords.includes(v)).slice(0, 6)));
+            fix = { to: names[0], title: f.title || names[0], how: f.how, names };
+            console.log(`[Search Fix] ${keyword} → ${names.join(' | ')} (${f.how})`);
+        }
     }
 
     if (searchKeywords.length > 1) {
@@ -4845,11 +4949,13 @@ app.get('/api/search', async (req, res) => {
 
     // 不相干的结果拦下来(见 lib/search-relevance):对得上的马上发,像的 / 只有简介提到的等没有更好的才发
     const relK = relevance ? relevance.keywords(keyword, originalTitle, searchKeywords) : [];
+    // 又名 / 相近找来的名字很短的(《亲密》《执爱》):片名得就是它,不然「亲密」会带出一大堆「亲密XX」
+    if (fix && /^(?:alias|similar)$/.test(fix.how)) relevance && relevance.exactOnly(relK, fix.names);
     const sseSend = (items) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(items)}\n\n`); };
     const gate = relevance ? relevance.createGate({ K: relK, send: sseSend }) : { push: (k, items) => sseSend(items), end() { } };
     // 🈶 繁体换成简体搜的:告诉前端实际搜的词(结果排序按它认「片名就是搜的词」那部),界面不提示
     if (keyword !== rawKeyword) res.write(`event: hans\ndata: ${JSON.stringify({ from: rawKeyword, to: keyword })}\n\n`);
-    if (fix) res.write(`event: fix\ndata: ${JSON.stringify({ from: rawKeyword, to: fix.to, title: fix.title, how: fix.how })}\n\n`);
+    if (fix) res.write(`event: fix\ndata: ${JSON.stringify({ from: rawKeyword, to: fix.to, title: fix.title, how: fix.how, names: fix.names })}\n\n`);
     // 没登录降级了:告诉前端只搜了几个站
     if (lite) res.write(`event: lite\ndata: ${JSON.stringify({ sites: sites.length, total: siteTotal })}\n\n`);
 
@@ -5117,36 +5223,24 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
     const { size, filename } = req.params;
     const allowSizes = ['w185', 'w300', 'w342', 'w500', 'w780', 'w1280', 'original'];
 
+    // 🏠 首页用豆瓣时,海报的文件名是 dbp<数字>.jpg → 去豆瓣图床拿(见 lib/home-douban),其余照旧是 TMDB 的
+    const fetchImage = homeDouban.isImage(filename) ? homeDouban.image : tmdbHost.image;
+
     // 安全检查：size 走白名单；filename 只允许 TMDB 实际格式 <字母数字>.<jpg/png/webp>，
     // 收紧后不再放过 '..' 或多段点，杜绝任何路径穿越尝试
     if (!allowSizes.includes(size) || !/^[A-Za-z0-9]+\.(jpg|jpeg|png|webp)$/i.test(filename)) {
         return res.status(400).send('Invalid parameters');
     }
 
-    const tmdbUrl = `https://image.tmdb.org/t/p/${size}/${filename}`;
-
     // Vercel环境或Serverless环境：不可写文件系统，直接转发流
     if (process.env.VERCEL) {
         try {
-            // 支持自定义反代 URL
-            let targetUrl = tmdbUrl;
-            if (process.env['TMDB_PROXY_URL']) {
-                const proxyBase = process.env['TMDB_PROXY_URL'].replace(/\/$/, '');
-                targetUrl = `${proxyBase}/t/p/${size}/${filename}`;
-            }
-
-            console.log(`[Vercel Image] Proxying: ${targetUrl}`);
-            const response = await axios({
-                url: targetUrl,
-                method: 'GET',
-                responseType: 'stream',
-                timeout: 10000
-            });
+            const response = await fetchImage(size, filename);
             // 缓存控制：公共缓存，有效期1天
             res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
             response.data.pipe(res);
         } catch (error) {
-            console.error(`[Vercel Image Error] ${tmdbUrl}:`, error.message);
+            console.error(`[Vercel Image Error] ${size}/${filename}:`, error.message);
             res.status(404).send('Image not found');
         }
         return;
@@ -5166,13 +5260,7 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
         return res.sendFile(localPath);
     }
 
-    // 2. 下载并缓存（支持 TMDB_PROXY_URL 代理）
-    let fetchUrl = tmdbUrl;
-    if (process.env['TMDB_PROXY_URL']) {
-        const proxyBase = process.env['TMDB_PROXY_URL'].replace(/\/$/, '');
-        fetchUrl = `${proxyBase}/t/p/${size}/${filename}`;
-    }
-
+    // 2. 下载并缓存（配了 TMDB_PROXY_URL 先走反代,不通再直连,见 lib/tmdb-host）
     if (!fs.existsSync(localDir)) {
         try {
             fs.mkdirSync(localDir, { recursive: true });
@@ -5180,25 +5268,24 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
             console.error('[Cache Mkdir Error]', e.message);
             // 如果创建目录失败，降级为直接流式转发
             try {
-                const response = await axios({ url: fetchUrl, method: 'GET', responseType: 'stream' });
+                const response = await fetchImage(size, filename);
                 return response.data.pipe(res);
             } catch (err) { return res.status(404).send('Image not found'); }
         }
     }
 
+    // 先写到临时文件,下完了再改名:同一张海报常在好几行里一起要,后来的那个以前会读到只下了一半的文件
+    const tmpPath = `${localPath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     try {
-        console.log(`[Image Proxy] Fetching: ${fetchUrl}`);
-        const response = await axios({
-            url: fetchUrl,
-            method: 'GET',
-            responseType: 'stream',
-            timeout: 10000
-        });
+        console.log(`[Image Proxy] Fetching: ${size}/${filename}`);
+        const response = await fetchImage(size, filename);
 
-        const writer = fs.createWriteStream(localPath);
+        const writer = fs.createWriteStream(tmpPath);
 
         // 使用 pipeline 处理流
         await pipeline(response.data, writer);
+        try { fs.renameSync(tmpPath, localPath); }
+        catch (e) { if (!fs.existsSync(localPath)) throw e; fs.unlinkSync(tmpPath); }   // 别的请求先下完了(Windows 上正被读的文件换不掉):用它那份
 
         // 下载完成后，检查缓存总大小并清理
         cleanCacheIfNeeded();
@@ -5206,10 +5293,8 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
         // 发送文件
         res.sendFile(localPath);
     } catch (error) {
-        console.error(`[Image Proxy Error] ${fetchUrl}:`, error.message);
-        if (fs.existsSync(localPath)) {
-            try { fs.unlinkSync(localPath); } catch (e) { }
-        }
+        console.error(`[Image Proxy Error] ${size}/${filename}:`, error.message);
+        try { fs.unlinkSync(tmpPath); } catch (e) { }   // 没下成就没有
         res.status(404).send('Image not found');
     }
 });
@@ -5362,30 +5447,18 @@ app.get('/tv/:id(\\d+)', async (req, res) => {
 
 async function renderMediaPage(req, res, mediaType) {
     const id = req.params.id;
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
 
     // 🔒 TMDB ID 必须是纯数字，拒绝任何含特殊字符的 id（防注入到 TMDB URL 与 HTML）
     if (!/^\d+$/.test(id)) {
         return res.redirect('/');
     }
 
-    if (!TMDB_API_KEY) {
+    if (!process.env.TMDB_API_KEY) {
         return res.redirect('/');
     }
 
     try {
-        // 服务器端调用：根据 SERVER_IN_CHINA 环境变量决定是否使用代理
-        const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-        const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-
-        const baseUrl = (TMDB_PROXY_URL && serverInChina)
-            ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 国内服务器使用代理
-            : 'https://api.themoviedb.org/3';  // 海外服务器直连
-
-        const detailUrl = `${baseUrl}/${mediaType}/${id}?api_key=${TMDB_API_KEY}&language=zh-CN`;
-
-        const response = await axios.get(detailUrl, { timeout: 10000 });
-        const data = response.data;
+        const data = await tmdbHost.get(`/${mediaType}/${id}`, { language: 'zh-CN' }, { timeout: 10000, proxyFirst: SERVER_IN_CHINA });
 
         const title = data.title || data.name || '未知影片';
         const overview = data.overview || '暂无简介';
@@ -5518,7 +5591,6 @@ async function renderMediaPage(req, res, mediaType) {
  * 包含热门电影和电视剧的 URL
  */
 app.get('/sitemap.xml', async (req, res) => {
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
     const siteUrl = getSiteUrl(req);
     const today = new Date().toISOString().split('T')[0];
 
@@ -5527,41 +5599,19 @@ app.get('/sitemap.xml', async (req, res) => {
         `<url><loc>${siteUrl}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`
     ];
 
-    if (TMDB_API_KEY) {
+    if (process.env.TMDB_API_KEY) {
         try {
-            // 服务器端调用：根据 SERVER_IN_CHINA 环境变量决定是否使用代理
-            // 如果服务器在国内，设置 SERVER_IN_CHINA=true
-            const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-            const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-
-            const baseUrl = (TMDB_PROXY_URL && serverInChina)
-                ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 国内服务器使用代理
-                : 'https://api.themoviedb.org/3';  // 海外服务器直连
+            const popular = (type, page) => tmdbHost.get(`/${type}/popular`, { language: 'zh-CN', page }, { timeout: 10000, proxyFirst: SERVER_IN_CHINA })
+                .then(d => d.results || [], () => []);
 
             // 获取热门电影 (前 40 部)
-            const movieUrl = `${baseUrl}/movie/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=1`;
-            const movieUrl2 = `${baseUrl}/movie/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=2`;
-
-            const [movieRes1, movieRes2] = await Promise.all([
-                axios.get(movieUrl, { timeout: 10000 }).catch(() => ({ data: { results: [] } })),
-                axios.get(movieUrl2, { timeout: 10000 }).catch(() => ({ data: { results: [] } }))
-            ]);
-
-            const movies = [...(movieRes1.data.results || []), ...(movieRes2.data.results || [])];
+            const movies = (await Promise.all([popular('movie', 1), popular('movie', 2)])).flat();
             movies.forEach(m => {
                 urls.push(`<url><loc>${siteUrl}/movie/${m.id}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`);
             });
 
             // 获取热门电视剧 (前 40 部)
-            const tvUrl = `${baseUrl}/tv/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=1`;
-            const tvUrl2 = `${baseUrl}/tv/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=2`;
-
-            const [tvRes1, tvRes2] = await Promise.all([
-                axios.get(tvUrl, { timeout: 10000 }).catch(() => ({ data: { results: [] } })),
-                axios.get(tvUrl2, { timeout: 10000 }).catch(() => ({ data: { results: [] } }))
-            ]);
-
-            const tvShows = [...(tvRes1.data.results || []), ...(tvRes2.data.results || [])];
+            const tvShows = (await Promise.all([popular('tv', 1), popular('tv', 2)])).flat();
             tvShows.forEach(t => {
                 urls.push(`<url><loc>${siteUrl}/tv/${t.id}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`);
             });
@@ -5599,6 +5649,10 @@ if (!process.env.VERCEL) {
         console.log(`Server running on http://localhost:${PORT}`);
         console.log(`Image Cache Directory: ${IMAGE_CACHE_DIR}`);
     });
+    // 退出前把数据库收好:最近的写入还在 cache.db-wal 里,容器只挂了 cache.db 一个文件时,不收就重建 = 刚存的设置 / 历史没了。
+    //   docker 里 node 是 1 号进程,没人接信号就一直等到被强杀 → 自己接。放在 exit 里、最后才登记:别的模块退出时还要写库
+    process.on('exit', () => { try { if (cacheManager.db) cacheManager.db.close(); } catch (e) { } });
+    for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => process.exit(0));
 }
 
 // 始终导出 app 模块 (Vercel Serverless 需要)
